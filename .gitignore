@@ -1,0 +1,28 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Flask session files
+flask_session/
+
+# Local configuration
+instance/
+
+# Logs
+*.log
+
+# IDE
+.idea/
+
+# Testing
+.pytest_cache/
