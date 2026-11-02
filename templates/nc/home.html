@@ -1,0 +1,998 @@
+{% extends 'nc/base.html' %} {% set active_page = 'home' %} {% block title %}Home feed{% endblock %} {% block head %} <style>
+    /* Nodigo Circles story + composer enhancements */
+    .nc-stories-card {
+        margin-bottom: 18px;
+    }
+
+    .nc-stories-subtitle {
+        color: var(--muted, #81788f);
+        font-size: 12px;
+        margin: -4px 0 14px;
+    }
+
+    .nc-story-strip {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        padding: 4px 2px 9px;
+        scrollbar-width: thin;
+    }
+
+    .nc-story-tile {
+        position: relative;
+        flex: 0 0 112px;
+        width: 112px;
+        height: 168px;
+        padding: 0;
+        border: 0;
+        border-radius: 17px;
+        overflow: hidden;
+        cursor: pointer;
+        color: #fff;
+        text-align: left;
+        isolation: isolate;
+        background: #514266;
+        box-shadow: 0 4px 14px rgba(41, 30, 60, .12);
+    }
+
+    .nc-story-tile:focus-visible,
+    .nc-type-option:focus-visible {
+        outline: 3px solid #9b83df;
+        outline-offset: 3px;
+    }
+
+    .nc-story-tile::after {
+        content: "";
+        position: absolute;
+        inset: 35% 0 0;
+        background: linear-gradient(transparent, rgba(25, 17, 37, .82));
+        z-index: -0;
+    }
+
+    .nc-story-tile img.nc-story-thumb {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: -2;
+    }
+
+    .nc-story-theme-plum {
+        background: linear-gradient(145deg, #40304f, #9276b3);
+    }
+
+    .nc-story-theme-mint {
+        background: linear-gradient(145deg, #2e695b, #93cfb5);
+    }
+
+    .nc-story-theme-coral {
+        background: linear-gradient(145deg, #8d4854, #eea69d);
+    }
+
+    .nc-story-theme-blue {
+        background: linear-gradient(145deg, #344d76, #91b9e5);
+    }
+
+    .nc-story-theme-gold {
+        background: linear-gradient(145deg, #826328, #f1d28a);
+    }
+
+    .nc-story-add {
+        background: linear-gradient(150deg, #eee7fb, #d8f4e8);
+        color: #40314e;
+        border: 1px solid #e3d8f2;
+    }
+
+    .nc-story-add::after {
+        display: none;
+    }
+
+    .nc-story-plus {
+        position: absolute;
+        left: 12px;
+        top: 12px;
+        display: grid;
+        place-items: center;
+        width: 33px;
+        height: 33px;
+        border-radius: 50%;
+        color: white;
+        background: #8b71d5;
+        border: 3px solid rgba(255, 255, 255, .9);
+        font-size: 22px;
+    }
+
+    .nc-story-art {
+        position: absolute;
+        inset: 15px 4px 39px;
+        display: grid;
+        place-items: center;
+        font-size: 46px;
+        opacity: .95;
+    }
+
+    .nc-story-avatar {
+        position: absolute;
+        top: 9px;
+        left: 9px;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 3px solid #b69bea;
+        background: #fff;
+        color: #49375f;
+        font-weight: 800;
+        font-size: 11px;
+        box-shadow: 0 2px 7px rgba(0, 0, 0, .15);
+    }
+
+    .nc-story-caption {
+        position: absolute;
+        left: 10px;
+        right: 8px;
+        bottom: 10px;
+        z-index: 1;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-weight: 750;
+        font-size: 12px;
+        line-height: 1.35;
+        text-shadow: 0 1px 5px rgba(0, 0, 0, .18);
+    }
+
+    .nc-story-add .nc-story-caption {
+        text-shadow: none;
+    }
+
+    .nc-story-label {
+        display: block;
+        font-size: 10px;
+        font-weight: 500;
+        opacity: .85;
+        margin-top: 4px;
+    }
+
+    .nc-story-expiry {
+        display: block;
+        font-size: 10px;
+        font-weight: 500;
+        opacity: .82;
+        margin-top: 4px;
+    }
+
+    .nc-story-dialog {
+        width: min(470px, calc(100vw - 28px));
+        max-width: none;
+        max-height: min(88vh, 800px);
+        padding: 0;
+        border: 0;
+        border-radius: 22px;
+        overflow: hidden;
+        color: #fff;
+        background: #272132;
+        box-shadow: 0 24px 85px rgba(20, 12, 34, .45);
+    }
+
+    .nc-story-dialog::backdrop {
+        background: rgba(22, 16, 31, .72);
+        backdrop-filter: blur(5px);
+    }
+
+    .nc-story-view {
+        position: relative;
+        min-height: 570px;
+        max-height: 85vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .nc-story-view.theme-plum {
+        background: linear-gradient(145deg, #40304f, #9276b3);
+    }
+
+    .nc-story-view.theme-mint {
+        background: linear-gradient(145deg, #2e695b, #93cfb5);
+    }
+
+    .nc-story-view.theme-coral {
+        background: linear-gradient(145deg, #8d4854, #eea69d);
+    }
+
+    .nc-story-view.theme-blue {
+        background: linear-gradient(145deg, #344d76, #91b9e5);
+    }
+
+    .nc-story-view.theme-gold {
+        background: linear-gradient(145deg, #826328, #f1d28a);
+    }
+
+    .nc-story-progress {
+        margin: 12px 12px 0;
+        height: 3px;
+        background: rgba(255, 255, 255, .38);
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .nc-story-progress span {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: #fff;
+    }
+
+    .nc-story-progress span.running {
+        animation: nc-story-progress 8s linear forwards;
+    }
+
+    @keyframes nc-story-progress {
+        to {
+            width: 100%;
+        }
+    }
+
+    .nc-story-view-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .nc-story-view-head .nc-story-owner {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .nc-story-view-head strong {
+        display: block;
+        font-size: 14px;
+    }
+
+    .nc-story-view-head small {
+        display: block;
+        opacity: .8;
+        font-size: 11px;
+    }
+
+    .nc-story-close {
+        width: 35px;
+        height: 35px;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, .2);
+        color: #fff;
+        font-size: 23px;
+        cursor: pointer;
+    }
+
+    .nc-story-view-media {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        padding: 10px 22px 25px;
+        min-height: 320px;
+    }
+
+    .nc-story-view-media img {
+        display: none;
+        max-width: 100%;
+        max-height: 54vh;
+        object-fit: contain;
+        border-radius: 12px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, .24);
+    }
+
+    .nc-story-view-emoji {
+        font-size: 54px;
+        margin-bottom: 14px;
+        text-align: center;
+    }
+
+    .nc-story-view-content {
+        max-width: 370px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        text-align: center;
+        font-size: clamp(20px, 4vw, 28px);
+        font-weight: 750;
+        line-height: 1.35;
+    }
+
+    .nc-story-view-nav {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: space-between;
+        padding: 0 9px;
+        pointer-events: none;
+    }
+
+    .nc-story-view-nav button {
+        pointer-events: auto;
+        display: grid;
+        place-items: center;
+        width: 37px;
+        height: 37px;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(20, 12, 34, .38);
+        color: #fff;
+        font-size: 22px;
+        cursor: pointer;
+    }
+
+    .nc-story-form {
+        padding: 20px;
+        background: #fff;
+        color: #30263e;
+    }
+
+    .nc-story-form h2 {
+        margin: 0 0 4px;
+        font-size: 22px;
+    }
+
+    .nc-story-form .nc-story-form-note {
+        margin: 0 0 16px;
+        color: #81788f;
+        font-size: 12px;
+    }
+
+    .nc-story-form label {
+        display: block;
+        margin: 12px 0 6px;
+        font-size: 12px;
+        font-weight: 750;
+    }
+
+    .nc-story-form textarea,
+    .nc-story-form input[type=file],
+    .nc-story-form select {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #e4dced;
+        border-radius: 10px;
+        padding: 10px 12px;
+        color: #30263e;
+        background: #fbf9fd;
+        font: inherit;
+    }
+
+    .nc-story-form textarea {
+        min-height: 100px;
+        resize: vertical;
+    }
+
+    .nc-story-form .nc-story-form-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+    }
+
+    .nc-type-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .nc-type-option {
+        border: 1px solid #e2d9ec;
+        background: #fff;
+        color: #645873;
+        border-radius: 999px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        transition: .15s ease;
+    }
+
+    .nc-type-option[aria-pressed="true"] {
+        background: #eee7fb;
+        color: #533d83;
+        border-color: #a993df;
+        box-shadow: inset 0 0 0 1px #a993df;
+    }
+
+    .nc-type-help {
+        margin: 7px 0 0;
+        font-size: 11px;
+        color: var(--muted, #81788f);
+    }
+
+    @media (max-width: 520px) {
+        .nc-story-tile {
+            flex-basis: 96px;
+            width: 96px;
+            height: 150px;
+        }
+
+        .nc-story-view {
+            min-height: min(78vh, 650px);
+        }
+    }
+
+    /* Moment viewer: keep the avatar at the top-left and place the author's
+   name/username underneath it, never beside or underneath the avatar. */
+    dialog.nc-story-dialog[open] {
+        position: fixed;
+        inset: 50% auto auto 50%;
+        transform: translate(-50%, -50%);
+        margin: 0;
+        box-sizing: border-box;
+        width: min(470px, calc(100vw - 28px));
+        max-width: calc(100vw - 28px);
+        max-height: calc(100dvh - 24px);
+        overflow: hidden;
+    }
+
+    #momentViewerDialog .nc-story-view {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: min(760px, calc(100dvh - 24px));
+        min-height: min(480px, calc(100dvh - 24px));
+        max-height: calc(100dvh - 24px);
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    #momentViewerDialog .nc-story-view-head {
+        position: relative;
+        display: block;
+        flex: 0 0 auto;
+        min-width: 0;
+        /* Leave a full avatar-height above the text. */
+        padding: 60px 54px 14px 14px;
+        box-sizing: border-box;
+    }
+
+    /* Keep the avatar in its own top-left position. */
+    #momentViewerDialog .nc-story-view-head #momentViewerAvatar {
+        position: absolute;
+        top: 10px;
+        left: 14px;
+        inset: 10px auto auto 14px;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        border-radius: 50%;
+    }
+
+    /* Name, username, and time begin below the avatar, not to its right. */
+    #momentViewerDialog .nc-story-owner {
+        position: relative;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        clear: both;
+        text-align: left;
+        overflow: hidden;
+    }
+
+    #momentViewerDialog .nc-story-owner strong,
+    #momentViewerDialog #momentViewerAuthor {
+        display: block;
+        max-width: 100%;
+        margin: 0;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    #momentViewerDialog .nc-story-owner small {
+        display: block;
+        max-width: 100%;
+        margin-top: 3px;
+        line-height: 1.4;
+        opacity: .85;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    #momentViewerDialog .nc-story-close {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        width: 35px;
+        height: 35px;
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    #momentViewerDialog .nc-story-view-media {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    #momentCreateDialog .nc-story-form {
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        box-sizing: border-box;
+    }
+
+    @media (max-width: 520px) {
+        dialog.nc-story-dialog[open] {
+            width: calc(100vw - 20px);
+            max-width: calc(100vw - 20px);
+            max-height: calc(100dvh - 20px);
+        }
+
+        #momentViewerDialog .nc-story-view {
+            height: calc(100dvh - 20px);
+            min-height: min(460px, calc(100dvh - 20px));
+            max-height: calc(100dvh - 20px);
+        }
+
+        #momentViewerDialog .nc-story-view-head {
+            padding: 60px 48px 12px 12px;
+        }
+
+        #momentViewerDialog .nc-story-view-head #momentViewerAvatar {
+            top: 9px;
+            left: 12px;
+            inset: 9px auto auto 12px;
+        }
+
+        #momentViewerDialog .nc-story-close {
+            top: 9px;
+            right: 9px;
+        }
+    }
+
+    /* Nodigo Circles dynamic repost / forward styles */
+    .nc-share-banner {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 10px 16px 0;
+        color: var(--muted, #81788f);
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    .nc-original-post {
+        margin: 12px 0 4px;
+        padding: 14px;
+        border: 1px solid var(--border, #e6dff0);
+        border-radius: 14px;
+        background: var(--surface-soft, #fbf9fd);
+    }
+
+    .nc-original-author-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 5px 8px;
+        margin-bottom: 8px;
+        font-size: 12px;
+    }
+
+    .nc-original-author-line strong {
+        color: var(--text, #30263e);
+    }
+
+    .nc-original-author-line small {
+        color: var(--muted, #81788f);
+    }
+
+    .nc-original-post .post-copy {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .post-actions .nc-post-action-form {
+        display: inline-flex;
+        align-items: stretch;
+        margin: 0;
+    }
+
+    .post-actions .nc-post-action-form .action {
+        border: 0;
+        background: transparent;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    .post-actions .nc-post-action-form .action:disabled {
+        opacity: .55;
+        cursor: default;
+    }
+
+.nc-feed-empty { text-align: center; padding: 32px 24px; }
+.nc-feed-empty[hidden] { display: none !important; }
+.nc-feed-empty h2 { margin: 10px 0 8px; }
+.nc-feed-empty p { max-width: 520px; margin: 0 auto 18px; color: var(--muted, #727586); line-height: 1.6; }
+.nc-feed-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 16px; background: rgba(139, 113, 213, .12); color: var(--plum, #8b71d5); font-size: 25px; }
+
+    /* Profile links in feed cards are real links to database-backed profile details. */
+    .nc-profile-link { color: inherit; text-decoration: none; }
+    .nc-profile-link:hover { color: var(--plum, #7957b9); text-decoration: underline; text-underline-offset: 3px; }
+    .nc-feed-avatar-link { display: inline-flex; flex: 0 0 auto; border-radius: 50%; text-decoration: none !important; }
+    .nc-feed-avatar-link:focus-visible, .nc-profile-link:focus-visible, .nc-profile-handle:focus-visible { outline: 2px solid #9673cf; outline-offset: 3px; border-radius: 5px; }
+    .nc-profile-handle { color: var(--muted, #81788f); text-decoration: none; }
+    .nc-profile-handle:hover { color: var(--plum, #7957b9); text-decoration: underline; }
+  </style> {% endblock %} {% block content %} {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %} <div class="column" aria-live="polite"> {% for category, message in messages %} <div class="card pad" role="status" style="margin-bottom:12px; border-left:4px solid {% if category == 'success' %}#36a977{% elif category == 'error' %}#d95757{% else %}#8b71d5{% endif %};">{{ message }}</div> {% endfor %} </div> {% endif %} {% endwith %} <section class="card page-banner">
+    <span class="eyebrow">Your corner of the internet</span>
+    <h1>Good to see you, <span>{{ display_name }}</span>. </h1>
+    <p>Share what you are making, ask for a second pair of eyes, or celebrate a tiny win. Every little thing counts.</p>
+    <div class="banner-actions">
+        <span class="pill active">✦ Community feed</span>
+        <span class="pill">⌘ Maker notes</span>
+        <span class="pill">☼ Small wins</span>
+    </div>
+</section>
+<section class="card pad nc-stories-card" aria-labelledby="momentsHeading">
+    <div class="card-heading">
+        <div>
+            <h2 id="momentsHeading">Your day</h2>
+            <p class="nc-stories-subtitle">Share a photo or a little update. Moments disappear after 24 hours.</p>
+        </div>
+        <button class="btn btn-secondary" type="button" id="addMomentBtn">＋ Add moment</button>
+    </div>
+    <div class="nc-story-strip" aria-label="Active moments">
+        <button class="nc-story-tile nc-story-add" type="button" id="addMomentTile" aria-label="Add your moment">
+            <span class="nc-story-art">✦</span>
+            <span class="nc-story-plus">＋</span>
+            <span class="nc-story-caption">Your day <span class="nc-story-label">Add a moment</span>
+            </span>
+        </button> {% for moment in moments %} <button class="nc-story-tile nc-story-theme-{{ moment.background_theme or 'plum' }}" type="button" data-story-open data-story-author="{{ moment.display_name or moment.username }}" data-story-username="@{{ moment.username }}" data-story-content="{{ moment.content or '' }}" data-story-image="{{ url_for('static', filename=moment.image_path) if moment.image_path else '' }}" data-story-emoji="{{ moment.emoji or '✦' }}" data-story-theme="{{ moment.background_theme or 'plum' }}" data-story-time="{{ moment.created_at.strftime('%b %d · %I:%M %p') }}" aria-label="View moment by {{ moment.display_name or moment.username }}"> {% if moment.image_path %} <img class="nc-story-thumb" src="{{ url_for('static', filename=moment.image_path) }}" alt="" loading="lazy">{% endif %} <span class="nc-story-avatar">{{ (moment.display_name or moment.username)[:2]|upper }}</span> {% if not moment.image_path %} <span class="nc-story-art">{{ moment.emoji or '✦' }}</span>{% endif %} <span class="nc-story-caption">{{ moment.content or 'A little moment' }}
+                <span class="nc-story-expiry">Expires in 24 hours</span>
+            </span>
+        </button> {% else %} <div class="muted" style="align-self:center;font-size:12px;padding:0 8px">No active moments yet. Add the first one!</div> {% endfor %}
+    </div>
+</section>
+<!-- Story creation dialog -->
+<dialog id="momentCreateDialog" class="nc-story-dialog" aria-labelledby="createMomentTitle">
+    <form class="nc-story-form" method="post" action="{{ url_for('nc_create_moment') }}" enctype="multipart/form-data" id="momentCreateForm">
+        <h2 id="createMomentTitle">Share a moment</h2>
+        <p class="nc-story-form-note">A photo or a text update, visible for up to 24 hours.</p>
+        <label for="momentContent">Say a little something (optional with a photo)</label>
+        <textarea id="momentContent" name="content" maxlength="500" placeholder="What's happening today? (up to 500 characters)"></textarea>
+        <label for="momentImage">Add a photo (optional)</label>
+        <input id="momentImage" name="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+        <p class="nc-type-help">PNG, JPG, GIF or WEBP · max 5 MB</p>
+        <label for="momentEmoji">Moment sticker</label>
+        <select id="momentEmoji" name="emoji">
+            <option value="✦">✦ Sparkle</option>
+            <option value="🌱">🌱 Growing</option>
+            <option value="☕">☕ Coffee</option>
+            <option value="🎨">🎨 Making</option>
+            <option value="💜">💜 Feeling good</option>
+            <option value="🚀">🚀 Shipped it</option>
+        </select>
+        <label for="momentTheme">Background</label>
+        <select id="momentTheme" name="background_theme">
+            <option value="plum">Plum</option>
+            <option value="mint">Mint</option>
+            <option value="coral">Coral</option>
+            <option value="blue">Blue</option>
+            <option value="gold">Gold</option>
+        </select>
+        <div class="nc-story-form-actions">
+            <button type="button" class="btn btn-secondary" id="cancelMomentBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Share moment ↗</button>
+        </div>
+    </form>
+</dialog>
+<!-- Story viewer dialog -->
+<dialog id="momentViewerDialog" class="nc-story-dialog" aria-label="Moment viewer">
+    <div class="nc-story-view theme-plum" id="momentViewerSurface">
+        <div class="nc-story-progress">
+            <span id="momentViewerProgress"></span>
+        </div>
+        <div class="nc-story-view-head">
+            <span class="nc-story-avatar" id="momentViewerAvatar">NC</span>
+            <div class="nc-story-owner">
+                <strong id="momentViewerAuthor">Nodigo member</strong>
+                <small>
+                    <span id="momentViewerUsername"></span> · <span id="momentViewerTime"></span>
+                </small>
+            </div>
+            <button type="button" class="nc-story-close" id="closeMomentViewer" aria-label="Close moment viewer">×</button>
+        </div>
+        <div class="nc-story-view-media">
+            <img id="momentViewerImage" alt="Moment photo">
+            <div>
+                <div id="momentViewerEmoji" class="nc-story-view-emoji">✦</div>
+                <div id="momentViewerContent" class="nc-story-view-content"></div>
+            </div>
+        </div>
+        <div class="nc-story-view-nav">
+            <button type="button" id="previousMomentBtn" aria-label="Previous moment">‹</button>
+            <button type="button" id="nextMomentBtn" aria-label="Next moment">›</button>
+        </div>
+    </div>
+</dialog>
+<form id="nodigo_circlesComposer" class="card composer" method="post" action="{{ url_for('nodigocircles_home_feed') }}" data-server-submit="true">
+    <input type="hidden" id="postType" name="post_type" value="update">
+    <div class="composer-top">
+        <span class="avatar avatar-plum">{{ avatar_initials }}</span>
+        <div class="composer-main">
+            <label class="eyebrow" for="postContent">START A LITTLE SOMETHING</label>
+            <textarea id="postContent" name="content" placeholder="What are you tinkering with today?" maxlength="1600" required></textarea>
+            <div class="composer-controls">
+                <div>
+                    <div class="nc-type-options" role="group" aria-label="Choose a post type">
+                        <button class="nc-type-option" type="button" data-post-type="update" aria-pressed="true">✎ Update</button>
+                        <button class="nc-type-option" type="button" data-post-type="project" aria-pressed="false">⌘ Project</button>
+                        <button class="nc-type-option" type="button" data-post-type="question" aria-pressed="false">？ Question</button>
+                    </div>
+                    <p class="nc-type-help" id="postTypeHelp">Share a small update with your people.</p>
+                </div>
+                <button class="btn btn-primary" type="submit">Post to Nodigo Circles ↗</button>
+            </div>
+        </div>
+    </div>
+</form>
+<div class="section-header">
+    <div>
+        <span class="eyebrow">FRESH FROM YOUR PEOPLE</span>
+        <h1>Community feed</h1>
+    </div>
+    <div class="pills" data-filter-group>
+        <button type="button" class="pill active" data-filter-target="all">All</button>
+        <button type="button" class="pill" data-filter-target="update">Updates</button>
+        <button type="button" class="pill" data-filter-target="project">Projects</button>
+        <button type="button" class="pill" data-filter-target="question">Questions</button>
+    </div>
+</div>
+<div id="postFeed" class="column">
+    {% for post in posts %}
+    <article
+        class="card post"
+        data-filter-card="{{ post.post_type or 'update' }}"
+        data-post-id="{{ post.post_id if post.post_id is defined else post.id }}"
+        data-feed-kind="{{ post.feed_kind or 'post' }}">
+
+        {% if post.feed_kind == 'share' %}
+        <div class="nc-share-banner">
+            ↗ <span><strong><a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.username) }}">{{ post.display_name or post.username }}</a></strong> passed this post on</span>
+        </div>
+        {% endif %}
+
+        <div class="post-header">
+            <a class="nc-profile-link nc-feed-avatar-link"
+               href="{{ url_for('nc_profile_details', username=post.username) }}"
+               aria-label="View {{ post.display_name or post.username }}'s profile"
+               title="View profile">
+                <span class="avatar avatar-plum">{{ (post.display_name or post.username)[:2]|upper }}</span>
+            </a>
+            <div class="post-person">
+                <div class="post-author-line">
+                    <a class="post-author nc-profile-link"
+                       href="{{ url_for('nc_profile_details', username=post.username) }}">{{ post.display_name or post.username }}</a>
+                    {% if post.feed_kind == 'share' %}
+                        <span class="post-context">shared a post</span>
+                        <span class="pill">REPOST</span>
+                    {% elif post.post_type == 'project' %}
+                        <span class="post-context">shared a project</span>
+                        <span class="pill">PROJECT DROP</span>
+                    {% elif post.post_type == 'question' %}
+                        <span class="post-context">asked the community</span>
+                        <span class="pill">OPEN QUESTION</span>
+                    {% else %}
+                        <span class="post-context">shared an update</span>
+                    {% endif %}
+                </div>
+                <div class="post-time">
+                    <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.username) }}">@{{ post.username }}</a> · {{ post.created_at.strftime('%b %d, %Y at %I:%M %p') }}
+                </div>
+            </div>
+            <button type="button" class="icon-button js-toast"
+                    data-toast="More post options are coming soon."
+                    aria-label="Post options">···</button>
+        </div>
+
+        {% if post.feed_kind == 'share' %}
+        <div class="nc-original-post">
+            <div class="nc-original-author-line">
+                <strong><a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.original_username) }}">{{ post.original_display_name or post.original_username }}</a></strong>
+                <small><a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.original_username) }}">@{{ post.original_username }}</a> · original post</small>
+            </div>
+            <div class="post-copy">{{ post.content }}</div>
+        </div>
+        {% else %}
+        <div class="post-copy">{{ post.content }}</div>
+        {% endif %}
+
+        <div class="tag-row">
+            <span class="tag">{{ post.post_type|title }}</span>
+        </div>
+
+        <div class="post-stats">
+            <span>↗ <b>{{ post.share_count or 0 }}</b> shares</span>
+        </div>
+
+        <div class="post-actions">
+            <button type="button" class="action js-toast"
+                    data-toast="Kudos functionality is not connected yet.">♡ <span>Kudos</span></button>
+            <button type="button" class="action js-toast"
+                    data-toast="Comments functionality is not connected yet.">▤ <span>Leave a note</span></button>
+
+            {% if post.feed_kind == 'share' and post.actor_user_id == current_user_id %}
+                <button type="button" class="action" disabled>✓ <span>You passed this on</span></button>
+            {% elif post.original_user_id == current_user_id %}
+                <button type="button" class="action" disabled>✓ <span>Your post</span></button>
+            {% elif post.shared_by_me %}
+                <button type="button" class="action" disabled>✓ <span>Already passed on</span></button>
+            {% else %}
+                <form class="nc-post-action-form" method="post"
+                      action="{{ url_for('nc_share_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
+                    <button type="submit" class="action">↗ <span>Pass it on</span></button>
+                </form>
+            {% endif %}
+
+            <button type="button" class="action js-toast"
+                    data-toast="Saved items will be connected in the next backend step.">⚑ <span>Save</span></button>
+        </div>
+    </article>
+    {% else %}
+    <section class="card pad nc-feed-empty" id="emptyFeed" aria-live="polite">
+        <div class="nc-feed-empty-icon" aria-hidden="true">✦</div>
+        <span class="eyebrow">A FRESH LITTLE CORNER</span>
+        <h2>No posts yet</h2>
+        <p>Your community feed is quiet for now. Share an update, show off a project, or ask a question to get the conversation started.</p>
+        <button type="button" class="btn btn-primary" id="emptyFeedCreatePost">Write the first post ↗</button>
+    </section>
+    {% endfor %}
+
+    <section class="card pad nc-feed-empty" id="filteredFeedEmpty" hidden aria-live="polite">
+        <div class="nc-feed-empty-icon" aria-hidden="true">⌕</div>
+        <span class="eyebrow">NOTHING IN THIS FILTER</span>
+        <h2 id="filteredFeedEmptyTitle">No posts in this category yet</h2>
+        <p id="filteredFeedEmptyMessage">Try another category, or be the first to post here.</p>
+        <button type="button" class="btn btn-secondary" data-reset-filter>View all posts</button>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %} <script>
+    (() => {
+        // Actual post-type selection: updates submitted to Flask in hidden post_type field.
+        const composer = document.getElementById('nodigo_circlesComposer');
+        const typeField = document.getElementById('postType');
+        const typeButtons = [...document.querySelectorAll('[data-post-type]')];
+        const postText = document.getElementById('postContent');
+        const typeHelp = document.getElementById('postTypeHelp');
+        const typeCopy = {
+            update: {
+                placeholder: 'What are you tinkering with today?',
+                help: 'Share a small update with your people.'
+            },
+            project: {
+                placeholder: 'Show what you built, what it does, or what feedback you need…',
+                help: 'Project mode: tell the community what you are making.'
+            },
+            question: {
+                placeholder: 'What would you like help thinking through?',
+                help: 'Question mode: ask the community for ideas or advice.'
+            }
+        };
+        typeButtons.forEach(button => button.addEventListener('click', () => {
+            const selectedType = button.dataset.postType;
+            typeButtons.forEach(item => {
+                const selected = item === button;
+                item.classList.toggle('selected', selected);
+                item.setAttribute('aria-pressed', String(selected));
+            });
+            if (typeField) typeField.value = selectedType;
+            if (postText && typeCopy[selectedType]) postText.placeholder = typeCopy[selectedType].placeholder;
+            if (typeHelp && typeCopy[selectedType]) typeHelp.textContent = typeCopy[selectedType].help;
+        }));
+        if (composer) composer.addEventListener('submit', event => {
+            if (!typeField || !['update', 'project', 'question'].includes(typeField.value)) {
+                event.preventDefault();
+                window.nodigo_circlesToast?.('Please choose Update, Project or Question.');
+            }
+        });
+        // Empty-feed CTA: take the member directly to the post composer.
+        document.getElementById('emptyFeedCreatePost')?.addEventListener('click', () => {
+            composer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.setTimeout(() => postText?.focus(), 350);
+        });
+
+        // Create story form/dialog.
+        const createDialog = document.getElementById('momentCreateDialog');
+        const openCreate = () => createDialog?.showModal();
+        document.getElementById('addMomentBtn')?.addEventListener('click', openCreate);
+        document.getElementById('addMomentTile')?.addEventListener('click', openCreate);
+        document.getElementById('cancelMomentBtn')?.addEventListener('click', () => createDialog?.close());
+        document.getElementById('momentCreateForm')?.addEventListener('submit', event => {
+            const content = document.getElementById('momentContent')?.value.trim() || '';
+            const image = document.getElementById('momentImage')?.files?.[0];
+            if (!content && !image) {
+                event.preventDefault();
+                window.nodigo_circlesToast?.('Write a moment or choose a photo first.');
+                document.getElementById('momentContent')?.focus();
+                return;
+            }
+            if (image && image.size > 5 * 1024 * 1024) {
+                event.preventDefault();
+                window.nodigo_circlesToast?.('Choose a photo smaller than 5 MB.');
+            }
+        });
+        // Story viewer with previous/next controls and an 8-second progress timer.
+        const cards = [...document.querySelectorAll('[data-story-open]')];
+        const viewer = document.getElementById('momentViewerDialog');
+        const surface = document.getElementById('momentViewerSurface');
+        const progress = document.getElementById('momentViewerProgress');
+        const image = document.getElementById('momentViewerImage');
+        let activeIndex = -1;
+        let storyTimer = null;
+
+        function stopTimer() {
+            if (storyTimer) clearTimeout(storyTimer);
+            storyTimer = null;
+        }
+
+        function closeViewer() {
+            stopTimer();
+            viewer?.close();
+        }
+
+        function showStory(index) {
+            if (!cards.length) return closeViewer();
+            if (index < 0) index = cards.length - 1;
+            if (index >= cards.length) return closeViewer();
+            activeIndex = index;
+            const card = cards[index];
+            const d = card.dataset;
+            stopTimer();
+            surface.className = `nc-story-view theme-${['plum','mint','coral','blue','gold'].includes(d.storyTheme) ? d.storyTheme : 'plum'}`;
+            document.getElementById('momentViewerAuthor').textContent = d.storyAuthor || 'Nodigo member';
+            document.getElementById('momentViewerUsername').textContent = d.storyUsername || '';
+            document.getElementById('momentViewerTime').textContent = d.storyTime || '';
+            document.getElementById('momentViewerAvatar').textContent = (d.storyAuthor || 'NC').split(/\s+/).slice(0, 2).map(s => s[0] || '').join('').toUpperCase();
+            document.getElementById('momentViewerContent').textContent = d.storyContent || '';
+            document.getElementById('momentViewerEmoji').textContent = d.storyEmoji || '✦';
+            if (d.storyImage) {
+                image.src = d.storyImage;
+                image.style.display = 'block';
+            } else {
+                image.removeAttribute('src');
+                image.style.display = 'none';
+            }
+            progress.classList.remove('running');
+            void progress.offsetWidth;
+            progress.classList.add('running');
+            if (!viewer.open) viewer.showModal();
+            storyTimer = setTimeout(() => showStory(activeIndex + 1), 8000);
+        }
+        cards.forEach((card, index) => card.addEventListener('click', () => showStory(index)));
+        document.getElementById('previousMomentBtn')?.addEventListener('click', () => showStory(activeIndex - 1));
+        document.getElementById('nextMomentBtn')?.addEventListener('click', () => showStory(activeIndex + 1));
+        document.getElementById('closeMomentViewer')?.addEventListener('click', closeViewer);
+        viewer?.addEventListener('click', event => {
+            if (event.target === viewer) closeViewer();
+        });
+        viewer?.addEventListener('close', stopTimer);
+    })();
+</script> 
+{% endblock %}

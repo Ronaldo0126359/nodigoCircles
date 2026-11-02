@@ -1,0 +1,116 @@
+{% extends "nc/base.html" %}
+
+{% block title %}Search{% endblock %}
+
+{% block head %}
+<style>
+  .nc-search-page { display: flex; flex-direction: column; gap: 16px; }
+  .nc-search-hero { padding: 22px; border-radius: 18px; background: linear-gradient(135deg, #f4effb, #fbf5f2); border: 1px solid #e9e0f1; }
+  .nc-search-hero h1 { margin: 0 0 7px; color: #34243f; font-size: clamp(22px, 3vw, 30px); }
+  .nc-search-hero p { margin: 0; color: #776b82; font-size: 13px; }
+  .nc-search-inline { display: flex; gap: 8px; margin-top: 16px; }
+  .nc-search-inline input { flex: 1 1 auto; min-width: 0; border: 1px solid #ded3e9; border-radius: 11px; padding: 11px 13px; background: #fff; color: #34243f; font: inherit; }
+  .nc-search-inline button { border: 0; border-radius: 11px; padding: 10px 16px; background: #7755aa; color: #fff; font-weight: 700; cursor: pointer; }
+  .nc-search-section { padding: 18px; }
+  .nc-search-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .nc-search-heading h2 { margin: 0; color: #34243f; font-size: 16px; }
+  .nc-search-heading span { color: #83768e; font-size: 12px; }
+  .nc-search-results { display: grid; gap: 10px; }
+  .nc-search-person, .nc-search-post, .nc-search-project { border: 1px solid #eee8f2; border-radius: 12px; padding: 12px; background: #fff; }
+  .nc-search-person { display: flex; align-items: center; gap: 11px; }
+  .nc-search-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border-radius: 50%; color: #fff; background: #8062aa; font-size: 13px; font-weight: 750; }
+  .nc-search-result-title { color: #43304f; font-weight: 750; text-decoration: none; }
+  .nc-search-result-title:hover { color: #7954b0; text-decoration: underline; }
+  .nc-search-meta { color: #897b94; font-size: 12px; margin-top: 3px; }
+  .nc-search-copy { color: #51475a; font-size: 13px; line-height: 1.6; margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .nc-search-empty { padding: 24px 14px; border: 1px dashed #ded2e8; border-radius: 12px; text-align: center; color: #786b84; font-size: 13px; }
+  .nc-search-empty strong { display: block; margin-bottom: 5px; color: #453251; font-size: 14px; }
+  .nc-search-all-empty { padding: 28px 18px; text-align: center; }
+  .nc-search-all-empty .glyph { font-size: 30px; color: #9573c4; }
+  @media (max-width: 480px) { .nc-search-hero, .nc-search-section { padding: 15px; } .nc-search-inline button { padding: 10px 12px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nc-search-page">
+  <section class="card nc-search-hero">
+    <h1>Find your people and ideas</h1>
+    <p>Search member names, usernames, posts, and projects.</p>
+    <form class="nc-search-inline" action="{{ url_for('nc_search') }}" method="get" role="search">
+      <label class="sr-only" for="ncSearchQuery">Search query</label>
+      <input id="ncSearchQuery" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="Try a name, topic, or project…" autofocus>
+      <button type="submit">Search</button>
+    </form>
+  </section>
+
+  {% if not q %}
+    <section class="card nc-search-section nc-search-all-empty">
+      <div class="glyph" aria-hidden="true">⌕</div>
+      <strong>What are you looking for?</strong>
+      Enter a name, username, keyword, or project title in the search box above.
+    </section>
+  {% else %}
+    <section class="card nc-search-section">
+      <div class="nc-search-heading"><h2>People</h2><span>{{ users|length }} result(s)</span></div>
+      {% if users %}
+        <div class="nc-search-results">
+          {% for person in users %}
+            <article class="nc-search-person">
+              <span class="nc-search-avatar">{{ (person.display_name or person.username)[:2]|upper }}</span>
+              <div>
+                <a class="nc-search-result-title" href="{{ url_for('nc_profile_details', username=person.username) }}">{{ person.display_name or person.username }}</a>
+                <div class="nc-search-meta">@{{ person.username }} · {{ person.post_count }} post(s)</div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="nc-search-empty"><strong>No people found</strong>Try another name or username.</div>
+      {% endif %}
+    </section>
+
+    <section class="card nc-search-section">
+      <div class="nc-search-heading"><h2>Posts</h2><span>{{ posts|length }} result(s)</span></div>
+      {% if posts %}
+        <div class="nc-search-results">
+          {% for post in posts %}
+            <article class="nc-search-post">
+              <a class="nc-search-result-title" href="{{ url_for('nc_profile_details', username=post.username) }}">{{ post.display_name or post.username }} <span class="nc-search-meta">@{{ post.username }}</span></a>
+              <div class="nc-search-meta">{{ post.post_type|title }}{% if post.created_at %} · {{ post.created_at.strftime('%b %d, %Y') }}{% endif %}</div>
+              <p class="nc-search-copy">{{ post.content }}</p>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="nc-search-empty"><strong>No matching posts</strong>Try a different keyword.</div>
+      {% endif %}
+    </section>
+
+    {% if project_search_available %}
+      <section class="card nc-search-section">
+        <div class="nc-search-heading"><h2>Projects</h2><span>{{ projects|length }} result(s)</span></div>
+        {% if projects %}
+          <div class="nc-search-results">
+            {% for project in projects %}
+              <article class="nc-search-project">
+                <a class="nc-search-result-title" href="{{ url_for('nc_profile_details', username=project.username) }}">{{ project.title }}</a>
+                <div class="nc-search-meta">By {{ project.display_name or project.username }}{% if project.created_at %} · {{ project.created_at.strftime('%b %d, %Y') }}{% endif %}</div>
+                {% if project.description %}<p class="nc-search-copy">{{ project.description }}</p>{% endif %}
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="nc-search-empty"><strong>No matching projects</strong>Try another keyword.</div>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% if not users and not posts and not projects %}
+      <section class="card nc-search-section nc-search-all-empty">
+        <strong>No results for “{{ q }}”</strong>
+        Try a shorter keyword or a different spelling.
+      </section>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

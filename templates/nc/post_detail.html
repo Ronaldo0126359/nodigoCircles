@@ -1,0 +1,33 @@
+{% extends "nc/base.html" %} {% block title %}Post by {{ post.display_name }} | Nodigo Circles{% endblock %} {% block content %} <section class="card pad">
+    <a href="{{ url_for('nodigocircles_home_feed') }}" style="display:inline-block; margin-bottom:18px; text-decoration:none;"> ← Back to Community Feed </a>
+    <article class="card post" style="padding:20px;">
+        <div class="post-header">
+            <span class="avatar avatar-plum">
+                {{ post.display_name[:2]|upper }}
+            </span>
+            <div class="post-person">
+                <div class="post-author-line">
+                    <strong class="post-author">
+                        {{ post.display_name }}
+                    </strong>
+                    <span class="post-context">
+                        {{ post.post_type|title }}
+                    </span>
+                </div>
+                <div class="post-time"> @{{ post.username }} {% if post.created_at %} · {{ post.created_at.strftime('%b %d, %Y at %I:%M %p') }} {% endif %} </div>
+            </div>
+        </div>
+        <div class="post-copy" style="white-space:pre-wrap; overflow-wrap:anywhere; margin:20px 0;">
+            {{ post.content }}
+        </div>
+        <div class="post-stats">
+            <span>↗ <b>{{ post.share_count }}</b> shares </span>
+        </div>
+        <div class="post-actions"> {% if post.user_id == current_user_id %} <button type="button" class="action" disabled> ✓ <span>Your post</span>
+            </button> {% elif post.shared_by_me %} <button type="button" class="action" disabled> ✓ <span>Already passed on</span>
+            </button> {% else %} <form method="post" action="{{ url_for('nc_share_post', post_id=post.id) }}">
+                <button type="submit" class="action"> ↗ <span>Pass It On</span>
+                </button>
+            </form> {% endif %} </div>
+    </article>
+</section> {% endblock %}

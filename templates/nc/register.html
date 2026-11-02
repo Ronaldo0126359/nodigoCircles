@@ -1,0 +1,21 @@
+{% extends 'nc/auth_base.html' %} 
+{% block title %}Create your space{% endblock %} 
+{% block auth_content %} 
+<form class="auth-form" method="post">
+    <span class="eyebrow">A NEW CORNER OF THE INTERNET</span>
+    <h2>Make a little space.</h2>
+    <p>Bring your projects, your questions, and your unfinished ideas.</p>{% if error %} <div class="pill" style="color:#a33;background:#fff0f0;border-color:#ffdada">{{ error }}</div>{% endif %} <label class="field-label" for="display_name">Display name</label>
+        <input class="form-control" id="display_name" name="display_name" autocomplete="name" required placeholder="What should people call you?" value="{{ display_name or '' }}">
+    <label class="field-label" for="email">Username</label>
+        <input class="form-control" id="email" name="username" type="text" autocomplete="text" placeholder="Username" value="{{ username or '' }}">
+    <label class="field-label" for="password">Create a password</label>
+        <input class="form-control" id="password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
+    <label class="field-label" for="password">Confirm Password</label>
+        <input class="form-control" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:10px;color:var(--muted);margin-top:14px">
+        <input type="checkbox" required style="margin-top:2px"> I agree to be kind, respect privacy, and make this a welcoming corner. </label>
+    <button class="btn btn-primary btn-block" type="submit">Create my space ↗</button>
+    <div class="auth-switch">Already have a space? <a href="{{ url_for('login') }}">Sign in</a>
+    </div>
+    <p class="helper" style="text-align:center;margin-top:15px">Template UI only — implement validation, secure password hashing, and account creation server-side.</p>
+</form>{% endblock %}

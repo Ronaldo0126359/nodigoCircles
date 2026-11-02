@@ -1,0 +1,180 @@
+{% extends 'nc/base.html' %}
+{% set active_page = 'profile' %}
+{% block title %}{{ profile_user.display_name }} (@{{ profile_user.username }}){% endblock %}
+
+{% block head %}
+<style>
+  .nc-profile-page { display: grid; gap: 16px; }
+  .nc-profile-hero { overflow: hidden; padding: 0; }
+  .nc-profile-cover { height: 150px; position: relative; overflow: hidden; background: radial-gradient(circle at 80% 15%, #ffe2a1 0 7%, transparent 7.5%), radial-gradient(circle at 68% 48%, #b9f1df 0 12%, transparent 12.5%), linear-gradient(125deg, #4a3479, #9b80d7 54%, #e9a0b4); }
+  .nc-profile-cover::after { content: '✦'; position: absolute; right: 18%; top: 22%; color: rgba(255,255,255,.75); font-size: 28px; }
+  .nc-profile-hero-body { padding: 0 22px 22px; }
+  .nc-profile-hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: -42px; position: relative; }
+  .nc-profile-avatar { display: inline-flex; align-items: center; justify-content: center; width: 86px; height: 86px; flex: 0 0 86px; border: 5px solid #fff; border-radius: 26px; background: linear-gradient(135deg, #8b66d5, #b99af6); color: #fff; font-size: 29px; font-weight: 800; box-shadow: 0 8px 22px rgba(54,37,82,.16); }
+  .nc-profile-presence { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 7px 11px; margin-bottom: 8px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+  .nc-profile-presence::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .nc-profile-presence.online { background: #e5fbef; color: #18794e; }
+  .nc-profile-presence.offline { background: #f0edf3; color: #766d80; }
+  .nc-profile-heading { margin-top: 13px; }
+  .nc-profile-heading h1 { margin: 0; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.035em; overflow-wrap: anywhere; }
+  .nc-profile-handle { margin-top: 4px; color: var(--muted, #81788f); font-size: 13px; }
+  .nc-profile-bio { margin: 13px 0 0; max-width: 66ch; color: var(--text, #41334f); font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .nc-profile-empty-bio { color: var(--muted, #81788f); font-style: italic; }
+  .nc-profile-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .nc-profile-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #ded4ea; border-radius: 11px; padding: 9px 13px; background: #fff; color: #5e477a; font: inherit; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .nc-profile-button.primary { color: white; border-color: #7957b9; background: #7957b9; }
+  .nc-profile-button:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(47,34,69,.09); }
+  .nc-profile-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .nc-profile-metric { padding: 17px; text-align: center; }
+  .nc-profile-metric strong { display: block; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .nc-profile-metric span { display: block; margin-top: 5px; color: var(--muted, #81788f); font-size: 11px; }
+  .nc-profile-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .nc-profile-section-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+  .nc-profile-section-heading small { color: var(--muted, #81788f); }
+  .nc-profile-post { padding: 17px; }
+  .nc-profile-post + .nc-profile-post { margin-top: 11px; }
+  .nc-profile-post-top { display: flex; align-items: center; gap: 10px; }
+  .nc-profile-post-avatar { width: 38px; height: 38px; display: inline-flex; flex: 0 0 38px; align-items: center; justify-content: center; border-radius: 13px; color: #fff; background: linear-gradient(135deg, #8b66d5, #b99af6); font-size: 12px; font-weight: 800; }
+  .nc-profile-post-person { display: grid; gap: 3px; min-width: 0; }
+  .nc-profile-post-person strong { font-size: 13px; }
+  .nc-profile-post-person small { color: var(--muted, #81788f); font-size: 11px; }
+  .nc-profile-post-type { margin-left: auto; border-radius: 999px; padding: 5px 8px; background: #f4f0fa; color: #715492; font-size: 10px; white-space: nowrap; }
+  .nc-profile-post-copy { margin-top: 13px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .nc-profile-empty { padding: 30px 20px; text-align: center; }
+  .nc-profile-empty .empty-symbol { display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border-radius: 15px; background: #f3eef9; color: #8a6db5; font-size: 22px; }
+  .nc-profile-empty h3 { margin: 12px 0 6px; font-size: 16px; }
+  .nc-profile-empty p { max-width: 45ch; margin: 0 auto 14px; color: var(--muted, #81788f); font-size: 12px; line-height: 1.6; }
+  .nc-profile-project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .nc-profile-project { padding: 15px; min-width: 0; }
+  .nc-profile-project h3 { margin: 0 0 7px; font-size: 14px; overflow-wrap: anywhere; }
+  .nc-profile-project p { margin: 0; color: var(--muted, #81788f); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .nc-profile-project small { display: block; margin-top: 10px; color: var(--muted, #81788f); font-size: 10px; }
+  .nc-profile-flashes { display: grid; gap: 8px; }
+  .nc-profile-flash { padding: 11px 13px; border-radius: 12px; border-left: 4px solid #8b71d5; background: var(--card, white); font-size: 12px; }
+  .nc-profile-flash.success { border-left-color: #36a977; }
+  .nc-profile-flash.error { border-left-color: #d95757; }
+  @media (max-width: 600px) {
+    .nc-profile-cover { height: 118px; }
+    .nc-profile-hero-body { padding: 0 15px 17px; }
+    .nc-profile-hero-row { align-items: flex-end; }
+    .nc-profile-avatar { width: 72px; height: 72px; flex-basis: 72px; border-radius: 22px; font-size: 24px; }
+    .nc-profile-presence { font-size: 10px; padding: 6px 8px; }
+    .nc-profile-metrics { gap: 7px; }
+    .nc-profile-metric { padding: 13px 8px; }
+    .nc-profile-metric strong { font-size: 21px; }
+    .nc-profile-project-grid { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nc-profile-page">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="nc-profile-flashes" role="status" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="nc-profile-flash {{ category if category in ['success', 'error'] else '' }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <section class="card nc-profile-hero">
+    <div class="nc-profile-cover" aria-hidden="true"></div>
+    <div class="nc-profile-hero-body">
+      <div class="nc-profile-hero-row">
+        <span class="nc-profile-avatar" aria-label="{{ profile_initials }} avatar">{{ profile_initials }}</span>
+        <span class="nc-profile-presence {{ 'online' if profile_is_online else 'offline' }}" role="status">
+          {{ 'Online' if profile_is_online else 'Offline' }}
+        </span>
+      </div>
+      <div class="nc-profile-heading">
+        <h1>{{ profile_user.display_name }}</h1>
+        <div class="nc-profile-handle">@{{ profile_user.username }}</div>
+      </div>
+      {% if profile_user.introduction %}
+        <p class="nc-profile-bio">{{ profile_user.introduction }}</p>
+      {% else %}
+        <p class="nc-profile-bio nc-profile-empty-bio">{{ 'You have not added an introduction yet.' if is_own_profile else 'This member has not added an introduction yet.' }}</p>
+      {% endif %}
+      <div class="nc-profile-actions" style="margin-top: 16px;">
+        {% if is_own_profile %}
+          <button type="button" class="nc-profile-button primary" data-nc-open-sidebar-intro>Edit introduction</button>
+          <a class="nc-profile-button" href="{{ url_for('nodigocircles_home_feed') }}">Home feed</a>
+        {% else %}
+          <a class="nc-profile-button" href="{{ url_for('nodigocircles_home_feed') }}">← Back to community</a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="nc-profile-metrics" aria-label="Profile statistics">
+    <div class="card nc-profile-metric"><strong>{{ profile_friend_count }}</strong><span>Friends</span></div>
+    <div class="card nc-profile-metric"><strong>{{ profile_project_count }}</strong><span>Projects</span></div>
+    <div class="card nc-profile-metric"><strong>{{ profile_post_count }}</strong><span>Posts</span></div>
+  </section>
+
+  {% if profile_projects %}
+  <section>
+    <div class="nc-profile-section-heading"><h2>Projects</h2><small>{{ profile_project_count }} total</small></div>
+    <div class="nc-profile-project-grid">
+      {% for project in profile_projects %}
+        <article class="card nc-profile-project">
+          <h3>{{ project.title }}</h3>
+          <p>{{ project.description or 'No project description yet.' }}</p>
+          {% if project.created_at %}<small>Started {{ project.created_at.strftime('%b %d, %Y') }}</small>{% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section>
+    <div class="nc-profile-section-heading">
+      <h2>{{ 'Your posts' if is_own_profile else 'Posts' }}</h2>
+      <small>{{ profile_post_count }} total</small>
+    </div>
+    {% if profile_posts %}
+      {% for post in profile_posts %}
+        <article class="card nc-profile-post">
+          <div class="nc-profile-post-top">
+            <span class="nc-profile-post-avatar">{{ profile_initials }}</span>
+            <div class="nc-profile-post-person">
+              <strong>{{ profile_user.display_name }}</strong>
+              <small>@{{ profile_user.username }} · {{ post.created_at.strftime('%b %d, %Y at %I:%M %p') }}</small>
+            </div>
+            <span class="nc-profile-post-type">{{ (post.post_type or 'update')|title }}</span>
+          </div>
+          <div class="nc-profile-post-copy">{{ post.content }}</div>
+        </article>
+      {% endfor %}
+    {% else %}
+      <div class="card nc-profile-empty">
+        <span class="empty-symbol" aria-hidden="true">✧</span>
+        <h3>{{ 'Your story starts here' if is_own_profile else 'No posts yet' }}</h3>
+        <p>{{ 'Share an update, project, or question on the community feed and it will appear here.' if is_own_profile else 'This member has not published any posts yet.' }}</p>
+        {% if is_own_profile %}<a class="nc-profile-button primary" href="{{ url_for('nodigocircles_home_feed') }}">Create a post</a>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const trigger = document.querySelector('[data-nc-open-sidebar-intro]');
+  if (!trigger) return;
+  trigger.addEventListener('click', () => {
+    const openButton = document.querySelector('[data-nc-intro-open]');
+    if (openButton) {
+      openButton.click();
+      const form = document.getElementById('ncIntroductionForm');
+      if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const textarea = document.getElementById('ncIntroductionInput');
+      if (textarea) textarea.focus();
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,909 @@
+{% extends "nc/base.html" %} {% block title %}Messages{% endblock %} {% block head %} <style>
+    .nc-dm-page {
+        display: grid;
+        gap: 16px;
+    }
+
+    .nc-dm-heading h1 {
+        margin: 0 0 5px;
+    }
+
+    .nc-dm-heading p {
+        margin: 0;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-dm-layout {
+        display: grid;
+        grid-template-columns: minmax(235px, 0.78fr) minmax(0, 1.6fr);
+        gap: 14px;
+        align-items: stretch;
+        min-height: 580px;
+    }
+
+    .nc-dm-inbox,
+    .nc-dm-thread-card {
+        min-width: 0;
+    }
+
+    .nc-dm-inbox {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .nc-dm-start {
+        display: flex;
+        gap: 7px;
+        margin: 12px 0;
+    }
+
+    .nc-dm-start input,
+    .nc-dm-search {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid var(--line, #e9e2ee);
+        border-radius: 10px;
+        padding: 10px 11px;
+        background: #fbf9fc;
+        font: inherit;
+        font-size: 12px;
+    }
+
+    .nc-dm-start button,
+    .nc-dm-send button {
+        flex: 0 0 auto;
+        border: 0;
+        border-radius: 10px;
+        padding: 0 13px;
+        background: var(--plum, #6e4bd1);
+        color: white;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .nc-dm-conversations {
+        display: grid;
+        gap: 5px;
+        margin-top: 10px;
+    }
+
+    .nc-dm-conversation {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px;
+        border-radius: 12px;
+        color: inherit;
+        text-decoration: none;
+        min-width: 0;
+    }
+
+    .nc-dm-conversation:hover,
+    .nc-dm-conversation.is-active {
+        background: #f5f0fa;
+    }
+
+    .nc-dm-avatar {
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: #eee7fb;
+        color: #6745a9;
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .nc-dm-conversation-copy {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .nc-dm-conversation-title {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+    }
+
+    .nc-dm-conversation-title strong {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .nc-dm-peer-presence {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex: 0 0 auto;
+        white-space: nowrap;
+        color: #8a8192;
+        font-size: 9px;
+        font-weight: 650;
+        line-height: 1.3;
+    }
+
+    .nc-dm-peer-presence i {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        flex: 0 0 7px;
+        border-radius: 50%;
+        background: #a9a2b0;
+    }
+
+    .nc-dm-peer-presence.is-online {
+        color: #21845b;
+    }
+
+    .nc-dm-peer-presence.is-online i {
+        background: #27b77a;
+        box-shadow: 0 0 0 2px rgba(39, 183, 122, .13);
+    }
+
+    .nc-dm-peer-presence.is-offline {
+        color: #8a8192;
+    }
+
+    .nc-dm-peer-presence.is-offline i {
+        background: #aaa2b1;
+    }
+
+    .nc-dm-thread-header .nc-dm-peer-presence {
+        display: flex;
+        width: fit-content;
+        margin-top: 4px;
+        font-size: 10px;
+    }
+
+    .nc-dm-thread-header .nc-dm-live-status {
+        display: flex;
+        width: fit-content;
+    }
+
+    .nc-dm-conversation-copy strong,
+    .nc-dm-conversation-copy small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .nc-dm-conversation-copy strong {
+        font-size: 12px;
+    }
+
+    .nc-dm-conversation-copy small {
+        margin-top: 3px;
+        font-size: 10px;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-dm-unread {
+        flex: 0 0 auto;
+        min-width: 19px;
+        padding: 3px 6px;
+        border-radius: 99px;
+        background: #7956bd;
+        color: white;
+        text-align: center;
+        font-size: 10px;
+        font-weight: 900;
+    }
+
+    .nc-dm-thread-card {
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        overflow: hidden;
+        min-height: 580px;
+    }
+
+    .nc-dm-thread-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 15px 17px;
+        border-bottom: 1px solid var(--line, #eee7f2);
+    }
+
+    .nc-dm-thread-header strong {
+        display: block;
+        font-size: 13px;
+    }
+
+    .nc-dm-thread-header small {
+        color: var(--muted, #81788f);
+        font-size: 10px;
+    }
+
+    .nc-dm-thread {
+        flex: 1;
+        min-height: 360px;
+        max-height: 580px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        padding: 16px;
+        background: #fcfbfd;
+    }
+
+    .nc-dm-message {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        max-width: 82%;
+        gap: 3px;
+    }
+
+    .nc-dm-message.is-mine {
+        align-self: flex-end;
+        align-items: flex-end;
+    }
+
+    .nc-dm-bubble {
+        padding: 10px 13px;
+        border-radius: 15px 15px 15px 4px;
+        background: #f0ebf6;
+        color: #342b40;
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-dm-message.is-mine .nc-dm-bubble {
+        border-radius: 15px 15px 4px 15px;
+        background: #6e4bd1;
+        color: #fff;
+    }
+
+    .nc-dm-time {
+        color: #958b9d;
+        font-size: 9px;
+    }
+
+    .nc-dm-send {
+        display: flex;
+        gap: 9px;
+        padding: 12px;
+        border-top: 1px solid var(--line, #eee7f2);
+        background: white;
+    }
+
+    .nc-dm-send input {
+        flex: 1;
+        min-width: 0;
+        border: 1px solid var(--line, #e9e2ee);
+        border-radius: 99px;
+        padding: 11px 14px;
+        font: inherit;
+        font-size: 12px;
+        outline: none;
+    }
+
+    .nc-dm-send input:focus,
+    .nc-dm-start input:focus,
+    .nc-dm-search:focus {
+        border-color: #b8a5e5;
+    }
+
+    .nc-dm-empty {
+        display: grid;
+        place-items: center;
+        text-align: center;
+        flex: 1;
+        padding: 30px;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-dm-empty strong {
+        color: var(--text, #30263e);
+        display: block;
+        margin-bottom: 6px;
+    }
+
+    .nc-dm-status {
+        min-height: 18px;
+        padding: 0 14px 9px;
+        color: #b44d58;
+        font-size: 11px;
+    }
+
+    .nc-dm-typing {
+        min-height: 22px;
+        padding: 2px 16px 7px;
+        color: #786b89;
+        font-size: 10px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .nc-dm-typing[hidden] {
+        display: none;
+    }
+
+    .nc-dm-typing-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .nc-dm-typing-dots i {
+        width: 4px;
+        height: 4px;
+        display: block;
+        border-radius: 50%;
+        background: #8b71c9;
+        animation: ncDmTypingBounce 1s infinite ease-in-out;
+    }
+
+    .nc-dm-typing-dots i:nth-child(2) {
+        animation-delay: .15s;
+    }
+
+    .nc-dm-typing-dots i:nth-child(3) {
+        animation-delay: .3s;
+    }
+
+    @keyframes ncDmTypingBounce {
+
+        0%,
+        60%,
+        100% {
+            transform: translateY(0);
+            opacity: .45;
+        }
+
+        30% {
+            transform: translateY(-3px);
+            opacity: 1;
+        }
+    }
+
+    .nc-dm-live-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 3px;
+    }
+
+    .nc-dm-live-status::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #b9aebf;
+    }
+
+    .nc-dm-live-status.is-connected::before {
+        background: #2da875;
+    }
+
+    .nc-dm-live-status.is-disconnected::before {
+        background: #d28b43;
+    }
+
+    .nc-dm-flashes {
+        display: grid;
+        gap: 8px;
+    }
+
+    .nc-dm-flash {
+        padding: 11px 14px;
+        border-radius: 10px;
+        background: #f6f1fb;
+        font-size: 12px;
+    }
+
+    .nc-dm-sidebar-list {
+        display: grid;
+        gap: 6px;
+        margin-top: 12px;
+    }
+
+    .nc-dm-sidebar-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        padding: 7px;
+        margin: 0 -7px;
+        border-radius: 10px;
+        text-decoration: none;
+        color: inherit;
+    }
+
+    .nc-dm-sidebar-item:hover {
+        background: #f7f3fa;
+    }
+
+    .nc-dm-sidebar-item .nc-dm-avatar {
+        width: 32px;
+        height: 32px;
+        flex-basis: 32px;
+        font-size: 10px;
+    }
+
+    .nc-dm-sidebar-copy {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .nc-dm-sidebar-copy strong,
+    .nc-dm-sidebar-copy small {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .nc-dm-sidebar-copy strong {
+        font-size: 11px;
+    }
+
+    .nc-dm-sidebar-copy small {
+        color: var(--muted, #81788f);
+        font-size: 10px;
+        margin-top: 2px;
+    }
+
+    .nc-dm-sidebar-unread {
+        flex: 0 0 auto;
+        border-radius: 99px;
+        padding: 2px 6px;
+        background: #7956bd;
+        color: #fff;
+        font-size: 9px;
+        font-weight: 900;
+    }
+
+    /* People search results: separate from the existing conversation filter. */
+    .nc-dm-people-results {
+        display: grid;
+        gap: 7px;
+        margin: 8px 0 10px;
+    }
+
+    .nc-dm-people-results[hidden] {
+        display: none !important;
+    }
+
+    .nc-dm-search-state {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        background: #f8f5fb;
+        color: var(--muted, #81788f);
+        font-size: 11px;
+    }
+
+    .nc-dm-search-spinner {
+        width: 13px;
+        height: 13px;
+        flex: 0 0 13px;
+        border: 2px solid #ded4eb;
+        border-top-color: #7956bd;
+        border-radius: 50%;
+        animation: ncDmSearchSpin .7s linear infinite;
+    }
+
+    @keyframes ncDmSearchSpin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .nc-dm-person-result {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        padding: 8px;
+        border: 1px solid #eee8f2;
+        border-radius: 11px;
+        background: #fff;
+    }
+
+    .nc-dm-person-result-copy {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .nc-dm-person-result-copy strong,
+    .nc-dm-person-result-copy small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .nc-dm-person-result-copy strong {
+        color: var(--text, #30263e);
+        font-size: 11px;
+    }
+
+    .nc-dm-person-result-copy small {
+        margin-top: 3px;
+        color: var(--muted, #81788f);
+        font-size: 10px;
+    }
+
+    .nc-dm-person-result .nc-dm-start-person {
+        flex: 0 0 auto;
+        border: 0;
+        border-radius: 8px;
+        padding: 7px 9px;
+        background: var(--plum, #6e4bd1);
+        color: #fff;
+        font-size: 10px;
+        font-weight: 750;
+        cursor: pointer;
+    }
+
+    .nc-dm-person-result .nc-dm-start-person:hover {
+        filter: brightness(.96);
+    }
+
+    .nc-dm-search-error {
+        color: #b44d58;
+        background: #fff5f5;
+    }
+
+    @media (max-width: 900px) {
+        .nc-dm-layout {
+            grid-template-columns: minmax(210px, .8fr) minmax(0, 1.2fr);
+        }
+    }
+
+    @media (max-width: 680px) {
+        .nc-dm-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .nc-dm-inbox {
+            max-height: none;
+        }
+
+        .nc-dm-thread-card {
+            min-height: 480px;
+        }
+
+        .nc-dm-thread {
+            min-height: 280px;
+        }
+    }
+</style> {% endblock %} {% block content %} <div class="nc-dm-page">
+    <header class="nc-dm-heading">
+        <span class="eyebrow">PRIVATE CONVERSATIONS</span>
+        <h1>Messages</h1>
+        <p>Have a one-to-one conversation with someone in Nodigo Circles.</p>
+    </header> {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %} <div class="nc-dm-flashes" aria-live="polite"> {% for category, message in messages %} <div class="nc-dm-flash" role="status">{{ message }}</div> {% endfor %} </div> {% endif %} {% endwith %} <div class="nc-dm-layout">
+        <aside class="card pad nc-dm-inbox">
+            <div class="card-heading">
+                <h2>Inbox</h2>
+                <span class="quiet micro">{{ conversations|length }} chats</span>
+            </div>
+            <form class="nc-dm-start" action="{{ url_for('nc_messages_start') }}" method="post">
+                <input type="text" name="recipient_username" placeholder="Start with username…" maxlength="30" autocomplete="off" required aria-label="Username to message">
+                <button type="submit" aria-label="Start conversation">＋</button>
+            </form>
+            <input class="nc-dm-search" id="ncDmSearch" type="search" placeholder="Search conversations or people…" aria-label="Search conversations or people" autocomplete="off" data-people-search-url="{{ url_for('nc_messages_search_people') }}" data-start-url="{{ url_for('nc_messages_start') }}">
+            <div class="nc-dm-people-results" id="ncDmPeopleSearchResults" aria-live="polite" aria-label="People search results" hidden></div>
+            <nav class="nc-dm-conversations" id="ncDmConversationList" aria-label="Your conversations" data-nc-dm-inbox-list data-active-conversation-id="{{ active_conversation.conversation_id if active_conversation else '' }}" data-empty-text="No conversations yet. Enter a member's username above to start one."> {% for conversation in conversations %} <a class="nc-dm-conversation {% if active_conversation and active_conversation.conversation_id == conversation.conversation_id %}is-active{% endif %}" href="{{ url_for('nc_messages_conversation', conversation_id=conversation.conversation_id) }}" data-nc-dm-conversation data-search="{{ (conversation.peer_display_name ~ ' ' ~ conversation.peer_username)|lower }}">
+                    <span class="nc-dm-avatar">{{ conversation.peer_display_name[:1]|upper }}</span>
+                    <span class="nc-dm-conversation-copy">
+                        <span class="nc-dm-conversation-title">
+                            <strong>{{ conversation.peer_display_name }}</strong>
+                            <span class="nc-dm-peer-presence {% if conversation.peer_is_online %}is-online{% else %}is-offline{% endif %}" data-nc-peer-presence data-conversation-id="{{ conversation.conversation_id }}" aria-label="{{ 'Online' if conversation.peer_is_online else 'Offline' }}">
+                                <i aria-hidden="true"></i>
+                                <span data-nc-peer-presence-text>{{ 'Online' if conversation.peer_is_online else 'Offline' }}</span>
+                            </span>
+                        </span>
+                        <small>{% if conversation.last_message_text %}{% if conversation.last_sender_user_id == session.get('user_id') %}You: {% endif %}{{ conversation.last_message_text|truncate(52, true, '…') }}{% else %}@{{ conversation.peer_username }}{% endif %}</small>
+                    </span> {% if conversation.unread_count %} <span class="nc-dm-unread">{{ conversation.unread_count }}</span>{% endif %} </a> {% else %} <p class="quiet small">No conversations yet. Enter a member's username above to start one.</p> {% endfor %} </nav>
+        </aside>
+        <section class="card nc-dm-thread-card" aria-label="Private message conversation"> {% if active_conversation %} <header class="nc-dm-thread-header">
+                <span class="nc-dm-avatar">{{ active_conversation.peer_display_name[:1]|upper }}</span>
+                <span>
+                    <strong>{{ active_conversation.peer_display_name }}</strong>
+                    <small>@{{ active_conversation.peer_username }}</small>
+                    <span class="nc-dm-peer-presence {% if active_conversation.peer_is_online %}is-online{% else %}is-offline{% endif %}" id="ncDmPeerPresence" data-nc-peer-presence data-conversation-id="{{ active_conversation.conversation_id }}" aria-live="polite">
+                        <i aria-hidden="true"></i>
+                        <span data-nc-peer-presence-text>{{ 'Online' if active_conversation.peer_is_online else 'Offline' }}</span>
+                    </span>
+                    <small class="nc-dm-live-status" id="ncDmLiveStatus" aria-live="polite">Connecting to live chat…</small>
+                </span>
+            </header>
+            <div class="nc-dm-thread" id="ncDmThread" data-history-url="{{ url_for('nc_messages_history', conversation_id=active_conversation.conversation_id) }}" data-send-url="{{ url_for('nc_messages_send', conversation_id=active_conversation.conversation_id) }}" data-conversation-id="{{ active_conversation.conversation_id }}" data-current-user-id="{{ session.get('user_id') }}" data-last-message-id="{{ last_message_id }}"> {% for message in messages %} <div class="nc-dm-message {% if message.sender_user_id == session.get('user_id') %}is-mine{% endif %}" data-message-id="{{ message.id }}">
+                    <div class="nc-dm-bubble">{{ message.body }}</div>
+                    <time class="nc-dm-time" data-message-time="{{ message.created_at.isoformat() }}">{{ message.created_at.strftime('%b %d, %I:%M %p') }}</time>
+                </div> {% else %} <div class="nc-dm-empty" id="ncDmFirstMessageHint">Say hello and start the conversation.</div> {% endfor %} </div>
+            <div class="nc-dm-typing" id="ncDmTypingIndicator" role="status" aria-live="polite" hidden>
+                <span class="nc-dm-typing-dots" aria-hidden="true">
+                    <i></i>
+                    <i></i>
+                    <i></i>
+                </span>
+                <span id="ncDmTypingText">Typing…</span>
+            </div>
+            <form class="nc-dm-send" id="ncDmSendForm">
+                <input type="text" id="ncDmMessageInput" name="message" maxlength="4000" placeholder="Write a message…" autocomplete="off" required aria-label="Write a message">
+                <button type="submit" id="ncDmSendButton">Send</button>
+            </form>
+            <div class="nc-dm-status" id="ncDmStatus" role="status" aria-live="polite"></div> {% else %} <div class="nc-dm-empty">
+                <div>
+                    <strong>Select a conversation</strong> Choose a chat on the left, or enter a member's username to start a new private conversation.
+                </div>
+            </div> {% endif %}
+        </section>
+    </div>
+</div> {% endblock %} {% block scripts %} <script>
+    (() => {
+        const thread = document.getElementById('ncDmThread');
+        const form = document.getElementById('ncDmSendForm');
+        if (!thread || !form) return;
+        const currentUserId = Number(thread.dataset.currentUserId);
+        const conversationId = Number(thread.dataset.conversationId);
+        const historyUrl = thread.dataset.historyUrl;
+        const sendUrl = thread.dataset.sendUrl;
+        let lastMessageId = Number(thread.dataset.lastMessageId || 0);
+        let historyRequestActive = false;
+        let typingStopTimer = null;
+        let typingHeartbeatTimer = null;
+        let typingSent = false;
+        let typingActive = false;
+        let remoteTypingTimer = null;
+        const input = document.getElementById('ncDmMessageInput');
+        const sendButton = document.getElementById('ncDmSendButton');
+        const statusNode = document.getElementById('ncDmStatus');
+        const liveStatus = document.getElementById('ncDmLiveStatus');
+        const typingNode = document.getElementById('ncDmTypingIndicator');
+        const typingText = document.getElementById('ncDmTypingText');
+
+        function setLiveStatus(state, text) {
+            if (!liveStatus) return;
+            liveStatus.classList.toggle('is-connected', state === 'connected');
+            liveStatus.classList.toggle('is-disconnected', state === 'disconnected');
+            liveStatus.textContent = text;
+        }
+
+        function formatTime(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '';
+            return date.toLocaleString([], {
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit'
+            });
+        }
+
+        function appendMessage(message) {
+            if (!message || Number(message.id) <= lastMessageId) return;
+            if (Number(message.conversation_id || conversationId) !== conversationId) return;
+            document.getElementById('ncDmFirstMessageHint')?.remove();
+            const row = document.createElement('div');
+            row.className = 'nc-dm-message' + (Number(message.sender_user_id) === currentUserId ? ' is-mine' : '');
+            row.dataset.messageId = String(message.id);
+            const bubble = document.createElement('div');
+            bubble.className = 'nc-dm-bubble';
+            bubble.textContent = message.body || '';
+            const time = document.createElement('time');
+            time.className = 'nc-dm-time';
+            time.dataset.messageTime = message.created_at || '';
+            time.textContent = formatTime(message.created_at);
+            row.append(bubble, time);
+            thread.append(row);
+            lastMessageId = Number(message.id);
+            thread.dataset.lastMessageId = String(lastMessageId);
+            thread.scrollTop = thread.scrollHeight;
+        }
+
+        function hideRemoteTyping() {
+            if (remoteTypingTimer) clearTimeout(remoteTypingTimer);
+            remoteTypingTimer = null;
+            if (typingNode) typingNode.hidden = true;
+        }
+
+        function showRemoteTyping(name) {
+            if (!typingNode) return;
+            if (typingText) typingText.textContent = `${name || 'They'} is typing…`;
+            typingNode.hidden = false;
+            if (remoteTypingTimer) clearTimeout(remoteTypingTimer);
+            // Heartbeats keep this alive while the other person continues typing.
+            remoteTypingTimer = setTimeout(hideRemoteTyping, 2800);
+        }
+
+        function sendTypingState(isTyping) {
+            if (!socket || !socket.connected) return false;
+            socket.emit('nc_dm_typing', {
+                conversation_id: conversationId,
+                is_typing: Boolean(isTyping)
+            });
+            return true;
+        }
+
+        function startTyping() {
+            if (!socket || !socket.connected || !input?.value.trim()) return;
+            // Mark as active only if the packet was actually sent. This avoids losing
+            // the first typing event when the socket is still connecting.
+            if (!typingSent) typingSent = sendTypingState(true);
+            if (typingHeartbeatTimer) clearInterval(typingHeartbeatTimer);
+            typingHeartbeatTimer = setInterval(() => {
+                if (!input?.value.trim()) {
+                    stopTyping();
+                    return;
+                }
+                sendTypingState(true);
+            }, 1000);
+        }
+
+        function stopTyping() {
+            typingActive = false;
+            if (typingStopTimer) clearTimeout(typingStopTimer);
+            if (typingHeartbeatTimer) clearInterval(typingHeartbeatTimer);
+            typingStopTimer = null;
+            typingHeartbeatTimer = null;
+            if (typingSent) sendTypingState(false);
+            typingSent = false;
+        }
+        async function loadNewMessages() {
+            if (historyRequestActive || document.hidden) return;
+            historyRequestActive = true;
+            try {
+                const response = await fetch(`${historyUrl}?after_id=${encodeURIComponent(lastMessageId)}`, {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                if (!response.ok) return;
+                const data = await response.json();
+                (data.messages || []).forEach(appendMessage);
+                document.querySelectorAll('[data-nc-message-unread-count]').forEach(node => {
+                    const count = Number(data.unread_count || 0);
+                    node.textContent = String(count);
+                    node.hidden = count === 0;
+                });
+            } catch (error) {
+                console.error('Unable to resync Nodigo messages:', error);
+            } finally {
+                historyRequestActive = false;
+            }
+        }
+        // Socket.IO provides instant delivery. The server verifies conversation
+        // membership before allowing this browser socket into the private room.
+        const socket = window.ncDmSocket || (typeof window.io === 'function' ? (window.ncDmSocket = window.io()) : null);
+
+        function handleSocketConnect() {
+            setLiveStatus('connected', 'Live chat connected');
+            socket.emit('nc_dm_join', {
+                conversation_id: conversationId
+            });
+            // If the user typed while connecting, send the typing state now.
+            if (typingActive && input?.value.trim()) {
+                // A previous transport may have disconnected before delivering the
+                // active state. Send a fresh start packet after the room is rejoined.
+                typingSent = false;
+                startTyping();
+            }
+            // Recover messages sent while this browser was temporarily disconnected.
+            loadNewMessages();
+        }
+        if (socket) {
+            socket.on('connect', handleSocketConnect);
+            if (socket.connected) handleSocketConnect();
+            socket.on('disconnect', () => {
+                setLiveStatus('disconnected', 'Reconnecting to live chat…');
+                hideRemoteTyping();
+            });
+            socket.on('connect_error', error => {
+                setLiveStatus('disconnected', 'Live connection unavailable');
+                console.error('Nodigo DM Socket.IO connection error:', error.message);
+            });
+            socket.on('nc_dm_new_message', message => {
+                if (Number(message.conversation_id) === conversationId) {
+                    appendMessage(message);
+                    // This thread is open, so mark a just-arrived incoming message as read.
+                    loadNewMessages();
+                }
+            });
+            socket.on('nc_dm_peer_typing', data => {
+                if (Number(data.conversation_id) !== conversationId || Number(data.user_id) === currentUserId) return;
+                if (data.is_typing) showRemoteTyping(data.display_name);
+                else hideRemoteTyping();
+            });
+            socket.on('nc_dm_error', data => {
+                if (statusNode) statusNode.textContent = data?.message || 'Live chat authorization failed.';
+            });
+        } else {
+            setLiveStatus('disconnected', 'Live chat library unavailable');
+            console.error('Socket.IO client did not load. Check the Socket.IO script URL.');
+        }
+        // Start immediately, heartbeat while the person keeps typing, and stop
+        // quickly after a short pause.
+        input?.addEventListener('input', () => {
+            if (!input.value.trim()) {
+                stopTyping();
+                return;
+            }
+            typingActive = true;
+            startTyping();
+            if (typingStopTimer) clearTimeout(typingStopTimer);
+            typingStopTimer = setTimeout(stopTyping, 850);
+        });
+        input?.addEventListener('blur', stopTyping);
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const body = input.value.trim();
+            if (!body || sendButton.disabled) return;
+            stopTyping();
+            sendButton.disabled = true;
+            statusNode.textContent = '';
+            // Clear the composer immediately after preserving the message to send.
+            // This happens before fetch(), so the text box does not wait for the
+            // request to finish or for the Send button to become enabled again.
+            input.value = '';
+            input.focus();
+            try {
+                const response = await fetch(sendUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message: body
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'The message could not be sent.');
+                // The HTTP response also appends for resilience; duplicate Socket.IO
+                // delivery is ignored by appendMessage() using the message ID.
+                appendMessage(data.message);
+            } catch (error) {
+                statusNode.textContent = error.message || 'The message could not be sent.';
+                // Restore the failed message only when the user has not already started
+                // composing another one while the request was in progress.
+                if (!input.value.trim()) {
+                    input.value = body;
+                    input.focus();
+                }
+            } finally {
+                sendButton.disabled = false;
+            }
+        });
+        thread.querySelectorAll('[data-message-time]').forEach(node => {
+            node.textContent = formatTime(node.dataset.messageTime);
+        });
+        thread.scrollTop = thread.scrollHeight;
+        // Low-frequency recovery polling is used only when Socket.IO is unavailable
+        // or disconnected. In a healthy connection, new messages arrive by events.
+        setInterval(() => {
+            if (!socket || !socket.connected) loadNewMessages();
+        }, 10000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) loadNewMessages();
+        });
+        window.addEventListener('pagehide', () => {
+            stopTyping();
+            if (socket?.connected) {
+                socket.emit('nc_dm_typing', {
+                    conversation_id: conversationId,
+                    is_typing: false
+                });
+            }
+        });
+    })();
+</script> {% endblock %}

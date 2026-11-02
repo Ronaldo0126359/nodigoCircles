@@ -1,0 +1,712 @@
+{% set nav_display_name = display_name|default(session.get('display_name') or session.get('username') or 'Member', true) %} {% set nav_avatar_initials = avatar_initials|default(nav_display_name[:1]|upper, true) %}
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#f5f1f8">
+        <title>{% block title %}Nodigo Circles{% endblock %} · Nodigo Circles</title>
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/nodigo_circles.css') }}">
+        <style id="nc-profile-presence-overrides">
+            /* Keep the initials avatar above the cover artwork when it overlaps the banner. */
+            .mini-profile-card .mini-cover {
+                position: relative;
+                z-index: 0;
+            }
+
+            .mini-profile-card .mini-profile-body {
+                position: relative;
+            }
+
+            .mini-profile-card .mini-profile-row {
+                position: relative;
+                z-index: 5;
+                isolation: isolate;
+                display: flex;
+                align-items: flex-end;
+                justify-content: space-between;
+                margin-top: -28px;
+                gap: 8px;
+            }
+
+            .mini-profile-card .mini-profile-row>.avatar {
+                position: relative;
+                z-index: 6;
+                flex: 0 0 auto;
+                visibility: visible;
+                opacity: 1;
+                transform: none;
+            }
+
+            .mini-profile-card .online-pill {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                position: relative;
+                z-index: 7;
+                margin-bottom: 5px;
+                border-radius: 999px;
+                padding: 5px 8px;
+                font-size: 9px;
+                line-height: 1.2;
+                white-space: nowrap;
+                transition: background .18s ease, color .18s ease;
+            }
+
+            .mini-profile-card .online-pill>i {
+                display: inline-block;
+                flex: 0 0 7px;
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+            .mini-profile-card .online-pill.is-online {
+                color: #18794e;
+                background: #e5fbef;
+            }
+
+            .mini-profile-card .online-pill.is-online>i {
+                background: #19b879;
+                box-shadow: 0 0 0 3px rgba(25, 184, 121, .12);
+            }
+
+            .mini-profile-card .online-pill.is-offline {
+                color: #766d80;
+                background: #f0edf3;
+            }
+
+            .mini-profile-card .online-pill.is-offline>i {
+                background: #9d94a7;
+            }
+
+            .mini-profile-card .sr-only {
+                position: absolute !important;
+                width: 1px !important;
+                height: 1px !important;
+                padding: 0 !important;
+                margin: -1px !important;
+                overflow: hidden !important;
+                clip: rect(0, 0, 0, 0) !important;
+                white-space: nowrap !important;
+                border: 0 !important;
+            }
+
+            .mini-profile-card .nc-intro-wrap {
+                margin-top: 8px;
+            }
+
+            .mini-profile-card .mini-bio {
+                margin: 0;
+                overflow-wrap: anywhere;
+                white-space: pre-wrap;
+                line-height: 1.45;
+            }
+
+            .mini-profile-card .nc-intro-edit-button {
+                appearance: none;
+                border: 0;
+                background: transparent;
+                padding: 4px 0 0;
+                color: #76628f;
+                font: inherit;
+                font-size: 11px;
+                font-weight: 600;
+                cursor: pointer;
+                text-align: left;
+            }
+
+            .mini-profile-card .nc-intro-edit-button:hover {
+                color: #513a75;
+                text-decoration: underline;
+            }
+
+            .mini-profile-card .nc-intro-form {
+                margin-top: 8px;
+            }
+
+            .mini-profile-card .nc-intro-form[hidden] {
+                display: none !important;
+            }
+
+            .mini-profile-card .nc-intro-form textarea {
+                display: block;
+                width: 100%;
+                min-height: 74px;
+                resize: vertical;
+                box-sizing: border-box;
+                padding: 9px 10px;
+                border: 1px solid #dfd5e8;
+                border-radius: 10px;
+                background: #fff;
+                color: #32263e;
+                font: inherit;
+                font-size: 12px;
+                line-height: 1.45;
+            }
+
+            .mini-profile-card .nc-intro-form textarea:focus {
+                outline: 2px solid #bda5e8;
+                outline-offset: 1px;
+            }
+
+            .mini-profile-card .nc-intro-form-actions {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-top: 7px;
+            }
+
+            .mini-profile-card .nc-intro-save,
+            .mini-profile-card .nc-intro-cancel {
+                border: 0;
+                border-radius: 8px;
+                padding: 6px 9px;
+                cursor: pointer;
+                font: inherit;
+                font-size: 11px;
+                font-weight: 650;
+            }
+
+            .mini-profile-card .nc-intro-save {
+                color: #fff;
+                background: #7957b9;
+            }
+
+            .mini-profile-card .nc-intro-cancel {
+                color: #655770;
+                background: #f1edf5;
+            }
+
+            .mini-profile-card .nc-intro-counter {
+                margin-left: auto;
+                color: #8b8095;
+                font-size: 10px;
+            }
+
+            .mini-profile-card .mini-stats {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .mini-profile-card .mini-stats b {
+                font-variant-numeric: tabular-nums;
+            }
+
+            /* Profile dropdown: one button, one menu, one click handler. */
+            .topbar {
+                z-index: 1100;
+                overflow: visible;
+            }
+
+            .top-actions {
+                position: relative;
+                z-index: 1101;
+                display: flex;
+                align-items: center;
+                overflow: visible;
+            }
+
+            .top-profile-dropdown {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                z-index: 1102;
+                overflow: visible !important;
+            }
+
+            /* Native <details>/<summary> controls the dropdown without a toggle JS handler. */
+            .top-profile-details {
+                position: relative;
+                display: inline-block;
+                overflow: visible !important;
+            }
+
+            .top-profile-details>#topProfileToggle {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                gap: 9px;
+                padding: 8px;
+                border: 0;
+                border-radius: 10px;
+                background: transparent;
+                color: inherit;
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
+                pointer-events: auto !important;
+                z-index: 1103;
+                list-style: none;
+                user-select: none;
+            }
+
+            .top-profile-details>#topProfileToggle::-webkit-details-marker {
+                display: none;
+            }
+
+            .top-profile-details>#topProfileToggle::marker {
+                content: "";
+            }
+
+            .top-profile-details>#topProfileToggle:focus-visible {
+                outline: 2px solid #9b83df;
+                outline-offset: 3px;
+            }
+
+            .top-profile-menu {
+                display: none;
+                position: absolute;
+                top: calc(100% + 10px);
+                right: 0;
+                z-index: 1104;
+                width: 220px;
+                padding: 7px;
+                box-sizing: border-box;
+                background: #fff;
+                border: 1px solid #e9e1f0;
+                border-radius: 14px;
+                box-shadow: 0 12px 35px rgba(48, 29, 66, .16);
+                pointer-events: auto !important;
+            }
+
+            /* Explicitly display the menu when details is open, even if the site CSS
+           has an older .top-profile-menu { display:none } rule. */
+            .top-profile-details[open]>.top-profile-menu {
+                display: block !important;
+            }
+
+            .top-profile-menu-heading {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                padding: 11px 12px;
+                overflow-wrap: anywhere;
+            }
+
+            .top-profile-menu-heading strong {
+                color: #332640;
+                font-size: 13px;
+            }
+
+            .top-profile-menu-heading small {
+                color: #8b7e96;
+                font-size: 11px;
+            }
+
+            .top-profile-menu-divider {
+                height: 1px;
+                margin: 5px 3px;
+                background: #eee8f3;
+            }
+
+            .top-profile-menu-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                width: 100%;
+                box-sizing: border-box;
+                padding: 10px 12px;
+                border: 0;
+                border-radius: 9px;
+                background: transparent;
+                color: #49385a;
+                font-family: inherit;
+                font-size: 13px;
+                text-decoration: none;
+                text-align: left;
+                cursor: pointer;
+                transition: background .18s ease;
+            }
+
+            .top-profile-menu-item:hover,
+            .top-profile-menu-item:focus-visible {
+                background: #f5f0fa;
+                outline: none;
+            }
+
+            .top-profile-menu-item span {
+                width: 18px;
+                text-align: center;
+                font-size: 16px;
+            }
+
+            .top-profile-menu form {
+                margin: 0;
+            }
+
+            .top-profile-menu .logout-item {
+                color: #c34255;
+            }
+
+            .top-profile-menu .logout-item:hover,
+            .top-profile-menu .logout-item:focus-visible {
+                background: #fff0f1;
+            }
+
+            @media (max-width: 480px) {
+                .top-profile-dropdown .top-profile-name {
+                    display: none;
+                }
+
+                .top-profile-menu {
+                    right: 0;
+                    width: 210px;
+                }
+            }
+
+            @media (max-width: 420px) {
+                .mini-profile-card .mini-profile-row {
+                    gap: 5px;
+                }
+
+                .mini-profile-card .online-pill {
+                    padding: 5px 7px;
+                    font-size: 8px;
+                }
+            }
+
+            .nc-dm-sidebar-list {
+                display: grid;
+                gap: 6px;
+                margin-top: 12px;
+            }
+
+            .nc-dm-sidebar-item {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                min-width: 0;
+                padding: 7px;
+                margin: 0 -7px;
+                border-radius: 10px;
+                color: inherit;
+                text-decoration: none;
+            }
+
+            .nc-dm-sidebar-item:hover {
+                background: #f7f3fa;
+            }
+
+            .nc-dm-sidebar-item .nc-dm-avatar {
+                display: grid;
+                flex: 0 0 32px;
+                place-items: center;
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: #eee7fb;
+                color: #6745a9;
+                font-size: 10px;
+                font-weight: 900;
+            }
+
+            .nc-dm-sidebar-copy {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            .nc-dm-sidebar-copy .nc-dm-conversation-title {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-width: 0;
+            }
+
+            .nc-dm-sidebar-copy .nc-dm-conversation-title>strong {
+                display: block;
+                flex: 0 1 auto;
+                min-width: 0;
+                max-width: 100%;
+                overflow: hidden;
+                color: #30263e;
+                font-size: 11px;
+                font-weight: 750;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .nc-dm-sidebar-copy>small {
+                display: block;
+                margin-top: 3px;
+                overflow: hidden;
+                color: #81788f;
+                font-size: 10px;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .nc-dm-peer-presence {
+                display: inline-flex;
+                flex: 0 0 auto;
+                align-items: center;
+                gap: 4px;
+                color: #8a8192;
+                font-size: 9px;
+                font-weight: 650;
+                line-height: 1.3;
+                white-space: nowrap;
+            }
+
+            .nc-dm-peer-presence>i {
+                display: inline-block;
+                flex: 0 0 7px;
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: #aaa2b1;
+            }
+
+            .nc-dm-peer-presence.is-online {
+                color: #21845b;
+            }
+
+            .nc-dm-peer-presence.is-online>i {
+                background: #27b77a;
+                box-shadow: 0 0 0 2px rgba(39, 183, 122, .13);
+            }
+
+            .nc-dm-peer-presence.is-offline {
+                color: #8a8192;
+            }
+
+            .nc-dm-peer-presence.is-offline>i {
+                background: #aaa2b1;
+            }
+
+            .nc-dm-sidebar-unread {
+                flex: 0 0 auto;
+                border-radius: 99px;
+                padding: 2px 6px;
+                background: #7956bd;
+                color: #fff;
+                font-size: 9px;
+                font-weight: 900;
+            }
+        </style> {% block head %}{% endblock %}
+    </head>
+    <body>
+        <div hidden data-nc-presence-heartbeat data-heartbeat-url="{{ url_for('nc_presence_heartbeat') }}"></div>
+        <header class="topbar"><a class="brand" href="{{ url_for('nodigocircles_home_feed') }}" aria-label="Nodigo Circles home"><span class="brand-mark">⌘</span><span>Nodigo Circles<span class="brand-dot">.</span></span></a>
+            <form class="searchbox" action="{{ url_for('nc_search') }}" method="get" role="search"><span aria-hidden="true">⌕</span><input name="q" type="search" placeholder="Search people, posts, and projects…" value="{{ request.args.get('q', '') }}" aria-label="Search Nodigo Circles"><kbd>/</kbd></form>
+            <nav class="top-nav" aria-label="Main navigation"><a class="top-nav-link {% if active_page == 'home' %}active{% endif %}" href="{{ url_for('nodigocircles_home_feed') }}">Home</a><a class="top-nav-link {% if active_page == 'discover' %}active{% endif %}" href="/nodigo-circles/discover">Discover</a><a class="top-nav-link {% if active_page == 'projects' %}active{% endif %}" href="/nodigo-circles/projects">Projects</a></nav>
+            <div class="top-actions"><a class="icon-button {% if notification_unread_count|default(0)|int > 0 %}with-dot{% endif %}" href="{{ url_for('nc_notifications_page') }}" aria-label="Notifications" title="Notifications" data-nc-notification-bell> ♧ <i data-nc-notification-dot style="{% if notification_unread_count|default(0)|int > 0 %}display:block;{% else %}display:none;{% endif %}"></i></a><a class="icon-button" href="{{ url_for('nc_messages_page') }}" aria-label="Messages" title="Messages"><span aria-hidden="true">✉</span><span class="side-count count-plum" data-nc-message-unread-count {% if nc_message_unread_count|default(0)|int == 0 %}hidden{% endif %}>
+                        {{ nc_message_unread_count|default(0)|int }}
+                    </span></a>
+                <div class="top-profile-dropdown">
+                    <details class="top-profile-details" id="topProfileDetails">
+                        <summary class="top-profile" id="topProfileToggle" aria-haspopup="true" aria-expanded="false" aria-controls="topProfileMenu"><span class="avatar avatar-small avatar-plum">{{ nav_avatar_initials }}</span><span class="top-profile-name">{{ nav_display_name }}</span><span class="chevron" aria-hidden="true">⌄</span></summary>
+                        <div class="top-profile-menu" id="topProfileMenu" role="menu">
+                            <div class="top-profile-menu-heading"><strong>{{ nav_display_name }}</strong><small>@{{ session.get('username', 'member') }}</small></div>
+                            <div class="top-profile-menu-divider"></div><a class="top-profile-menu-item" href="{{ url_for('nc_profile_details', username=session.get('username')) }}" role="menuitem"><span aria-hidden="true">☺</span> View Profile </a>
+                            <div class="top-profile-menu-divider"></div><a class="top-profile-menu-item logout-item" href="{{ url_for('logout') }}" role="menuitem"><span aria-hidden="true">↪</span> Log Out </a>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </header>
+        <main class="app-grid">
+            <aside class="left-rail column">
+                <section class="card mini-profile-card">
+                    <div class="mini-cover"><span>✦</span></div>
+                    <div class="mini-profile-body">
+                        <div class="mini-profile-row" data-presence-row data-heartbeat-url="{{ url_for('nc_presence_heartbeat') }}"><span class="avatar avatar-lg avatar-plum mini-profile-avatar">{{ nav_avatar_initials }}</span><span class="online-pill {% if nc_is_online|default(false) %}is-online{% else %}is-offline{% endif %}" data-presence-pill role="status" aria-live="polite" title="Your live presence status"><i aria-hidden="true"></i><span data-presence-label>{% if nc_is_online|default(false) %}Online{% else %}Offline{% endif %}</span></span></div><strong class="mini-name">{{ nav_display_name }}</strong><span class="muted">@{{ username|default(session.get('username') or 'member') }}</span>
+                        <div class="nc-intro-wrap">
+                            <p class="mini-bio" data-nc-intro-text>{% if nc_introduction|default('', true)|trim %}{{ nc_introduction|trim }}{% else %}Add a short introduction about yourself.{% endif %}</p><button type="button" class="nc-intro-edit-button" data-nc-intro-open aria-expanded="false" aria-controls="ncIntroductionForm">Edit introduction</button>
+                            <form class="nc-intro-form" id="ncIntroductionForm" action="{{ url_for('nc_update_introduction') }}" method="post" hidden><label for="ncIntroductionInput" class="sr-only">Your introduction</label><textarea id="ncIntroductionInput" name="introduction" maxlength="240" aria-describedby="ncIntroductionCounter" placeholder="Tell people a little about yourself…">{{ nc_introduction|default('', true) }}</textarea>
+                                <div class="nc-intro-form-actions"><button type="submit" class="nc-intro-save">Save</button><button type="button" class="nc-intro-cancel" data-nc-intro-cancel>Cancel</button><span class="nc-intro-counter" id="ncIntroductionCounter"><span data-nc-intro-count>{{ nc_introduction|default('', true)|length }}</span>/240 </span></div>
+                            </form>
+                        </div>
+                        <div class="mini-stats"><span><b>{{ nc_friend_count|default(0) }}</b><small>friends</small></span><span><b>{{ nc_project_count|default(0) }}</b><small>projects</small></span><span><b>{{ nc_post_count|default(0) }}</b><small>posts</small></span></div>
+                    </div>
+                </section>
+                <nav class="card side-menu" aria-label="Your Nodigo Circles">
+                    <div class="side-menu-label">YOUR NODIGO CIRCLES</div><a class="side-link {% if active_page == 'home' %}active{% endif %}" href="{{ url_for('nodigocircles_home_feed') }}"><span class="side-icon">⌂</span> Home feed</a><a class="side-link {% if active_page == 'discover' %}active{% endif %}" href="/nodigo-circles/discover"><span class="side-icon">⌕</span> Discover <span class="side-count">NEW</span></a><a class="side-link {% if active_page == 'circles' %}active{% endif %}" href="/nodigo-circles/circles"><span class="side-icon">◉</span> Circles</a><a class="side-link {% if active_page == 'projects' %}active{% endif %}" href="/nodigo-circles/projects"><span class="side-icon">⌘</span> Projects</a><a class="side-link {% if active_page == 'messages' %}active{% endif %}" href="{{ url_for('nc_messages_page') }}"><span class="side-icon">✉</span> Messages <span class="side-count count-plum" data-nc-message-unread-count {% if nc_message_unread_count|default(0)|int == 0 %}hidden{% endif %}>
+                            {{ nc_message_unread_count|default(0)|int }}
+                        </span></a><a class="side-link {% if active_page == 'notifications' %}active{% endif %}" href="{{ url_for('nc_notifications_page') }}"><span class="side-icon">♧</span> Notifications <span class="side-count count-coral" data-nc-notification-count {% if notification_unread_count|default(0)|int == 0 %}hidden{% endif %}>
+                            {{ notification_unread_count|default(0)|int }}
+                        </span></a><a class="side-link {% if active_page == 'saved' %}active{% endif %}" href="/nodigo-circles/saved"><span class="side-icon">⚑</span> Saved bits</a><a class="side-link {% if active_page == 'profile' %}active{% endif %}" href="/nodigo-circles/profile"><span class="side-icon">☺</span> My space</a><a class="side-link {% if active_page == 'settings' %}active{% endif %}" href="/nodigo-circles/settings"><span class="side-icon">⚙</span> Settings</a>
+                </nav>
+                <section class="card pad note-card"><span class="eyebrow">A gentle reminder</span>
+                    <p>Small progress is still progress. Show the internet what you tried today.</p><a class="text-link" href="{{ url_for('nodigocircles_home_feed') }}">Share a little win <span>↗</span></a>
+                </section>
+                <footer class="rail-footer">About · Guidelines · Privacy · Help<br><span>Nodigo Circles demo UI · 2026</span></footer>
+            </aside>
+            <section class="main-column column"> {% block content %}{% endblock %} </section>
+            <aside class="right-rail column"> {% block right_sidebar %} <section class="card pad">
+                    <div class="card-heading">
+                        <h2>Messages</h2><a href="{{ url_for('nc_messages_page') }}" class="quiet-link">View all</a>
+                    </div>
+                    <div class="nc-dm-sidebar-list" data-nc-dm-sidebar-list> {% for conversation in nc_recent_conversations|default([]) %} {% set peer_name = conversation.peer_display_name or conversation.peer_username or 'Member' %} {% set peer_username = conversation.peer_username or '' %} {% set peer_online = conversation.peer_is_online|default(false) %} <a class="nc-dm-sidebar-item" href="{{ url_for('nc_messages_conversation', conversation_id=conversation.conversation_id) }}" data-nc-dm-conversation data-search="{{ (peer_name ~ ' ' ~ peer_username)|lower }}"><span class="nc-dm-avatar" aria-hidden="true">{{ peer_name[:1]|upper }}</span><span class="nc-dm-sidebar-copy"><span class="nc-dm-conversation-title"><strong>{{ peer_name }}</strong><span class="nc-dm-peer-presence {% if peer_online %}is-online{% else %}is-offline{% endif %}" data-nc-peer-presence data-conversation-id="{{ conversation.conversation_id }}" aria-label="{% if peer_online %}Online{% else %}Offline{% endif %}"><i aria-hidden="true"></i><span data-nc-peer-presence-text>{% if peer_online %}Online{% else %}Offline{% endif %}</span></span></span><small> {% if conversation.last_message_text %} {% if conversation.last_sender_user_id == session.get('user_id') %}You: {% endif %}{{ conversation.last_message_text|truncate(38, true, '…') }} {% else %} Start the conversation {% endif %} </small></span> {% if conversation.unread_count %} <span class="nc-dm-sidebar-unread">{{ conversation.unread_count }}</span> {% endif %} </a> {% else %} <p class="quiet small">No messages yet. Start a conversation with a member.</p> {% endfor %} </div>
+                </section>
+                <section class="card pad">
+                    <div class="card-heading">
+                        <h2>Small things happening</h2><a href="{{ url_for('nc_notifications_page') }}" class="quiet-link">See all</a>
+                    </div>
+                    <div class="event-row"><span class="event-icon mint-bg">✦</span>
+                        <div><strong>Maker Monday</strong>
+                            <p>Share one thing you learned this week.</p><small>Today · Community prompt</small>
+                        </div>
+                    </div>
+                    <div class="event-row"><span class="event-icon lilac-bg">◉</span>
+                        <div><strong>Indie Web Circle</strong>
+                            <p>12 people are swapping homepage ideas.</p><small>Active now</small>
+                        </div>
+                    </div>
+                    <div class="event-row"><span class="event-icon coral-bg">☼</span>
+                        <div><strong>Tiny Tools Jam</strong>
+                            <p>A casual build-along starts Friday.</p><small>3 days to go</small>
+                        </div>
+                    </div>
+                </section>
+                <section class="card pad trend-card">
+                    <div class="card-heading">
+                        <h2>Buzzing around</h2><span class="sparkle">✧</span>
+                    </div><a class="trend-item" href="/nodigo-circles/discover"><span class="trend-number">01</span><span><b>#BuildInPublic</b><small>126 fresh notes</small></span><span class="trend-arrow">↗</span></a><a class="trend-item" href="/nodigo-circles/discover"><span class="trend-number">02</span><span><b>#IndieWeb</b><small>84 fresh notes</small></span><span class="trend-arrow">↗</span></a><a class="trend-item" href="/nodigo-circles/discover"><span class="trend-number">03</span><span><b>#PythonProjects</b><small>61 fresh notes</small></span><span class="trend-arrow">↗</span></a>
+                </section>
+                <section class="card invite-card pad"><span class="invite-illustration">✿</span><span class="eyebrow">Good things grow together</span>
+                    <h2>Bring your people along.</h2>
+                    <p>Invite a friend who makes the internet a little more interesting.</p><button type="button" class="btn btn-light js-toast" data-toast="Invite link copied in this demo.">Copy invite link ↗</button>
+                </section> {% endblock %}
+            </aside>
+        </main>
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        <div hidden data-nc-dm-live-root data-current-user-id="{{ session.get('user_id') or '' }}" data-sidebar-data-url="{{ url_for('nc_messages_sidebar_data') }}" data-presence-url="{{ url_for('nc_messages_presence') }}"></div>
+        <script src="{{ url_for('static', filename='js/nodigo_circles.js') }}" defer></script>
+        <script src="{{ url_for('static', filename='js/nc_presence.js') }}" defer></script>
+        <script src="https://cdn.socket.io/4.8.4/socket.io.min.js" crossorigin="anonymous"></script>
+        <script src="{{ url_for('static', filename='js/nc_dm_live.js') }}"></script>
+        <script>
+            // Profile introduction editor.
+            (() => {
+                const form = document.getElementById('ncIntroductionForm');
+                const openButton = document.querySelector('[data-nc-intro-open]');
+                const cancelButton = document.querySelector('[data-nc-intro-cancel]');
+                const textarea = document.getElementById('ncIntroductionInput');
+                const count = document.querySelector('[data-nc-intro-count]');
+                if (!form || !openButton || !cancelButton || !textarea || !count) return;
+                const closeForm = () => {
+                    form.hidden = true;
+                    openButton.hidden = false;
+                    openButton.setAttribute('aria-expanded', 'false');
+                    textarea.value = textarea.dataset.savedValue || '';
+                    count.textContent = String(textarea.value.length);
+                };
+                textarea.dataset.savedValue = textarea.value;
+                openButton.addEventListener('click', () => {
+                    form.hidden = false;
+                    openButton.hidden = true;
+                    openButton.setAttribute('aria-expanded', 'true');
+                    textarea.dataset.savedValue = textarea.value;
+                    textarea.focus();
+                });
+                cancelButton.addEventListener('click', closeForm);
+                textarea.addEventListener('input', () => {
+                    count.textContent = String(textarea.value.length);
+                });
+            })();
+            // Profile dropdown: opening/closing is native HTML <details> behavior.
+            // This script only synchronizes accessibility state and closes on outside click/Escape.
+            (() => {
+                const details = document.getElementById('topProfileDetails');
+                const toggle = document.getElementById('topProfileToggle');
+                if (!details || !toggle) return;
+                const syncExpandedState = () => {
+                    toggle.setAttribute('aria-expanded', String(details.open));
+                };
+                details.addEventListener('toggle', syncExpandedState);
+                syncExpandedState();
+                document.addEventListener('click', (event) => {
+                    if (details.open && !details.contains(event.target)) {
+                        details.open = false;
+                        syncExpandedState();
+                    }
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && details.open) {
+                        details.open = false;
+                        syncExpandedState();
+                        toggle.focus();
+                    }
+                });
+            })();
+            // Notification unread count polling.
+            (() => {
+                const countUrl = {
+                    {
+                        url_for('nc_notifications_unread_count') | tojson
+                    }
+                };
+                async function refreshNotificationCount() {
+                    if (document.hidden) return;
+                    try {
+                        const response = await fetch(countUrl, {
+                            method: 'GET',
+                            credentials: 'same-origin',
+                            cache: 'no-store',
+                            headers: {
+                                'Accept': 'application/json'
+                            }
+                        });
+                        if (!response.ok) return;
+                        const data = await response.json();
+                        const count = Math.max(0, Number(data.unread_count) || 0);
+                        document.querySelectorAll('[data-nc-notification-count]').forEach((badge) => {
+                            badge.textContent = String(count);
+                            badge.hidden = count === 0;
+                        });
+                        const bell = document.querySelector('[data-nc-notification-bell]');
+                        if (bell) {
+                            bell.classList.toggle('with-dot', count > 0);
+                            const dot = bell.querySelector('[data-nc-notification-dot]');
+                            if (dot) dot.style.display = count > 0 ? 'block' : 'none';
+                            bell.setAttribute('aria-label', count > 0 ? `Notifications, ${count} unread` : 'Notifications');
+                        }
+                    } catch (error) {
+                        console.error('Could not refresh notification count:', error);
+                    }
+                }
+                refreshNotificationCount();
+                window.setInterval(refreshNotificationCount, 5000);
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) refreshNotificationCount();
+                });
+            })();
+            // DM unread count fallback polling. nc_dm_live.js also pushes live updates.
+            (() => {
+                const unreadUrl = {
+                    {
+                        url_for('nc_messages_unread_count') | tojson
+                    }
+                };
+                async function refreshDmUnreadCount() {
+                    if (document.hidden) return;
+                    try {
+                        const response = await fetch(unreadUrl, {
+                            credentials: 'same-origin',
+                            cache: 'no-store',
+                            headers: {
+                                'Accept': 'application/json'
+                            }
+                        });
+                        if (!response.ok) return;
+                        const data = await response.json();
+                        const count = Math.max(0, Number(data.unread_count) || 0);
+                        document.querySelectorAll('[data-nc-message-unread-count]').forEach((node) => {
+                            node.textContent = String(count);
+                            node.hidden = count === 0;
+                        });
+                    } catch (error) {
+                        console.error('Unable to refresh Nodigo DM unread count:', error);
+                    }
+                }
+                refreshDmUnreadCount();
+                window.setInterval(refreshDmUnreadCount, 5000);
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) refreshDmUnreadCount();
+                });
+            })();
+        </script> {% block scripts %}{% endblock %}
+    </body>
+</html>

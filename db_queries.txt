@@ -1,0 +1,411 @@
+-- =====================================================
+-- USERS
+-- =====================================================
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    user_type VARCHAR(40) NULL
+);
+
+-- =====================================================
+-- QUIZ RESULTS
+-- =====================================================
+CREATE TABLE results (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    score INTEGER NOT NULL,
+    total_questions INTEGER NOT NULL,
+    details JSONB,
+    exam_name TEXT,
+    timestamp TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_results_user ON results(user_id);
+CREATE INDEX idx_results_timestamp ON results(timestamp DESC);
+
+-- =====================================================
+-- CHAT ROOMS
+-- =====================================================
+CREATE TABLE chat_rooms (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_chat_rooms_owner ON chat_rooms(owner_id);
+
+-- =====================================================
+-- CHAT MESSAGES
+-- =====================================================
+CREATE TABLE chat_messages (
+    id SERIAL PRIMARY KEY,
+    room VARCHAR(255) NOT NULL,
+    user_name VARCHAR(100) NOT NULL,
+    message TEXT NOT NULL,
+    timestamp TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reply_to INTEGER,
+    edited BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+ALTER TABLE chat_messages
+ADD CONSTRAINT fk_chat_reply
+FOREIGN KEY (reply_to)
+REFERENCES chat_messages(id)
+ON DELETE SET NULL;
+
+CREATE INDEX idx_chat_room_time
+ON chat_messages(room, timestamp);
+
+CREATE INDEX idx_chat_reply
+ON chat_messages(reply_to);
+
+-- =====================================================
+-- MESSAGE REACTIONS
+-- =====================================================
+CREATE TABLE message_reactions (
+    id SERIAL PRIMARY KEY,
+    message_id INTEGER NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+    user_name VARCHAR(100) NOT NULL,
+    reaction VARCHAR(30) NOT NULL,
+    UNIQUE(message_id, user_name, reaction)
+);
+
+CREATE INDEX idx_reactions_message
+ON message_reactions(message_id);
+
+-- =====================================================
+-- AI CONVERSATIONS
+-- =====================================================
+CREATE TABLE ai_conversations (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT 'New Chat',
+    model_name VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_ai_conversations_user
+ON ai_conversations(user_id);
+
+-- =====================================================
+-- AI MESSAGES
+-- =====================================================
+CREATE TABLE ai_messages (
+    id SERIAL PRIMARY KEY,
+    conversation_id INTEGER NOT NULL
+        REFERENCES ai_conversations(id)
+        ON DELETE CASCADE,
+    role VARCHAR(30) NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_ai_messages_conversation
+ON ai_messages(conversation_id, id);
+
+-- =====================================================
+-- NOTIFICATION (Oct 23, 2026)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_type VARCHAR(50) NOT NULL DEFAULT 'system',
+    title VARCHAR(150) NOT NULL,
+    message TEXT NOT NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created
+ON notifications (user_id, created_at DESC);
+
+
+-- =====================================================
+-- ADDITIONAL COLUMN ON USERS (Oct 23, 2026)
+-- =====================================================
+
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS display_name VARCHAR(60);
+
+-- Give existing users a display name based on their username.
+UPDATE users
+SET display_name = username
+WHERE display_name IS NULL
+   OR BTRIM(display_name) = '';
+
+
+
+-- =========================================================
+-- 1. POSTS (OCT 24, 2026)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.nc_posts (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    content TEXT NOT NULL
+        CHECK (
+            char_length(BTRIM(content)) BETWEEN 1 AND 1600
+        ),
+    post_type VARCHAR(20) NOT NULL DEFAULT 'update'
+        CHECK (post_type IN ('update', 'project', 'question')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =========================================================
+-- 2. POST SHARES / REPOSTS
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.nc_post_shares (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    post_id BIGINT NOT NULL
+        REFERENCES public.nc_posts(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_nc_post_shares_user_post
+        UNIQUE (user_id, post_id)
+);
+
+
+-- =========================================================
+-- 3. POST LIKES
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.nc_post_likes (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    post_id BIGINT NOT NULL
+        REFERENCES public.nc_posts(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_nc_post_likes_user_post
+        UNIQUE (user_id, post_id)
+);
+
+
+-- =========================================================
+-- 4. POST COMMENTS
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.nc_post_comments (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    post_id BIGINT NOT NULL
+        REFERENCES public.nc_posts(id) ON DELETE CASCADE,
+    content TEXT NOT NULL
+        CHECK (char_length(BTRIM(content)) BETWEEN 1 AND 1600),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =========================================================
+-- 5. SAVED POSTS / BOOKMARKS
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.nc_post_bookmarks (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    post_id BIGINT NOT NULL
+        REFERENCES public.nc_posts(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_nc_post_bookmarks_user_post
+        UNIQUE (user_id, post_id)
+);
+
+
+-- =========================================================
+-- 6. MOMENTS / STORIES
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.nc_moments (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    content TEXT,
+    emoji VARCHAR(20),
+    image_path TEXT,
+    background_theme VARCHAR(50) DEFAULT 'sunset',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMPTZ NOT NULL
+        DEFAULT (CURRENT_TIMESTAMP + INTERVAL '24 hours')
+);
+
+
+-- =========================================================
+-- 7. POST STATISTICS
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.nc_post_stats (
+    post_id BIGINT PRIMARY KEY
+        REFERENCES public.nc_posts(id) ON DELETE CASCADE,
+    like_count INTEGER NOT NULL DEFAULT 0,
+    comment_count INTEGER NOT NULL DEFAULT 0,
+    share_count INTEGER NOT NULL DEFAULT 0,
+    view_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =========================================================
+-- 8. INDEXES FOR FEED PERFORMANCE
+-- =========================================================
+CREATE INDEX IF NOT EXISTS idx_nc_posts_created_at
+    ON public.nc_posts (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_nc_posts_user_id
+    ON public.nc_posts (user_id);
+
+CREATE INDEX IF NOT EXISTS idx_nc_post_shares_post_id
+    ON public.nc_post_shares (post_id);
+
+CREATE INDEX IF NOT EXISTS idx_nc_post_shares_created_at
+    ON public.nc_post_shares (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_nc_post_likes_post_id
+    ON public.nc_post_likes (post_id);
+
+CREATE INDEX IF NOT EXISTS idx_nc_post_comments_post_id
+    ON public.nc_post_comments (post_id);
+
+CREATE INDEX IF NOT EXISTS idx_nc_post_bookmarks_user_id
+    ON public.nc_post_bookmarks (user_id);
+
+CREATE INDEX IF NOT EXISTS idx_nc_moments_expires_at
+    ON public.nc_moments (expires_at);
+
+-- =========================================================
+-- 9. USERS PRESENCE DATE ADDED: (OCT 28, 2026)
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS public.nc_user_presence (
+    user_id INTEGER PRIMARY KEY
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    last_seen TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_nc_user_presence_last_seen
+    ON public.nc_user_presence (last_seen DESC);
+
+
+-- =========================================================
+-- 10. USERS PRESENCE DATE ADDED: (OCT 28, 2026)
+-- =========================================================
+--Additional Tables for profile card and counting project
+
+-- Nodigo Circles profile card migration.
+-- Run this against the same PostgreSQL database configured by Flask.
+-- Assumes public.users.id and public.nc_posts.user_id are INTEGER.
+
+-- Persist the profile introduction instead of hardcoding it in base.html.
+ALTER TABLE public.users
+    ADD COLUMN IF NOT EXISTS introduction TEXT NOT NULL DEFAULT '';
+
+-- Friend relationships. A friendship should count only when status = 'accepted'.
+-- If your application already has a friendship table, keep that table and adapt the
+-- count query in the backend patch instead of creating a duplicate relationship system.
+CREATE TABLE IF NOT EXISTS public.nc_friendships (
+    id BIGSERIAL PRIMARY KEY,
+    requester_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    recipient_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'rejected', 'blocked')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_nc_friendships_different_users CHECK (requester_id <> recipient_id),
+    CONSTRAINT uq_nc_friendships_request_pair UNIQUE (requester_id, recipient_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_nc_friendships_requester_status
+    ON public.nc_friendships (requester_id, status);
+CREATE INDEX IF NOT EXISTS idx_nc_friendships_recipient_status
+    ON public.nc_friendships (recipient_id, status);
+
+-- Projects used by the profile card count. If your existing project feature stores
+-- projects in another table, update the backend COUNT query to use that actual table.
+CREATE TABLE IF NOT EXISTS public.nc_projects (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_nc_projects_user_id
+    ON public.nc_projects (user_id);
+CREATE INDEX IF NOT EXISTS idx_nc_posts_user_id_profile_count
+    ON public.nc_posts (user_id);
+
+
+-- =========================================================
+-- 11. USERS PRESENCE DATE ADDED: (OCT 28, 2026)
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS public.nc_notifications (
+    id BIGSERIAL PRIMARY KEY,
+    recipient_user_id INTEGER NOT NULL,
+    actor_user_id INTEGER,
+    notification_type VARCHAR(40) NOT NULL DEFAULT 'system',
+    title VARCHAR(140) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    target_url TEXT,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_nc_notifications_recipient_recent
+    ON public.nc_notifications (recipient_user_id, created_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_nc_notifications_recipient_unread
+    ON public.nc_notifications (recipient_user_id, is_read, created_at DESC);
+
+
+
+-- =========================================================
+-- 12. PRIVATE MESSAGE NODIGO DATE ADDED: (OCT 31, 2026)
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS public.nc_dm_conversations (
+    id BIGSERIAL PRIMARY KEY,
+    user_low_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    user_high_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT nc_dm_conversations_distinct_users CHECK (user_low_id < user_high_id),
+    CONSTRAINT nc_dm_conversations_unique_pair UNIQUE (user_low_id, user_high_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_nc_dm_conversations_low_updated
+    ON public.nc_dm_conversations (user_low_id, updated_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_nc_dm_conversations_high_updated
+    ON public.nc_dm_conversations (user_high_id, updated_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS public.nc_dm_messages (
+    id BIGSERIAL PRIMARY KEY,
+    conversation_id BIGINT NOT NULL
+        REFERENCES public.nc_dm_conversations(id) ON DELETE CASCADE,
+    sender_user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    recipient_user_id INTEGER NOT NULL
+        REFERENCES public.users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 4000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at TIMESTAMPTZ,
+    CONSTRAINT nc_dm_messages_distinct_users CHECK (sender_user_id <> recipient_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_nc_dm_messages_conversation_id
+    ON public.nc_dm_messages (conversation_id, id);
+
+CREATE INDEX IF NOT EXISTS idx_nc_dm_messages_unread_recipient
+    ON public.nc_dm_messages (recipient_user_id, id DESC)
+    WHERE read_at IS NULL;

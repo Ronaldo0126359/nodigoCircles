@@ -1,0 +1,134 @@
+{% extends "nc/base.html" %} {% set active_page = 'notifications' %} {% block title %}Notifications{% endblock %} {% block head %} <style>
+    .nc-notifications-page {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .nc-notifications-page-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .nc-notifications-page-header h1 {
+        margin: 0;
+        color: #332640;
+        font-size: 24px;
+    }
+
+    .nc-notifications-page-header p {
+        margin: 6px 0 0;
+        color: #82768c;
+        font-size: 13px;
+    }
+
+    .nc-notifications-page-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .nc-notifications-page-actions button,
+    .nc-notifications-page-actions a {
+        border: 0;
+        border-radius: 10px;
+        padding: 9px 12px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+    }
+
+    .nc-notifications-all-read {
+        color: #fff;
+        background: #7856ad;
+    }
+
+    .nc-notifications-page-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .nc-notification-full-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 15px;
+        border: 1px solid #eee7f4;
+        border-radius: 14px;
+        color: inherit;
+        background: #fff;
+        text-decoration: none;
+    }
+
+    .nc-notification-full-item.is-unread {
+        border-color: #dfd1f1;
+        background: #fcf9ff;
+    }
+
+    .nc-notification-full-item:hover {
+        box-shadow: 0 5px 18px rgba(57, 38, 75, .06);
+    }
+
+    .nc-notification-full-item .nc-notification-icon {
+        width: 38px;
+        height: 38px;
+        flex-basis: 38px;
+        font-size: 17px;
+    }
+
+    .nc-notification-full-item .nc-notification-copy strong {
+        font-size: 13px;
+    }
+
+    .nc-notification-full-item .nc-notification-copy>span {
+        font-size: 12px;
+    }
+
+    .nc-notification-full-item .nc-notification-copy small {
+        font-size: 10px;
+        margin-top: 3px;
+    }
+
+    .nc-notifications-page-empty {
+        padding: 38px 18px;
+        border: 1px dashed #dfd5e9;
+        border-radius: 16px;
+        text-align: center;
+        background: #fff;
+    }
+
+    .nc-notifications-page-empty h2 {
+        margin: 0;
+        font-size: 16px;
+        color: #493a56;
+    }
+
+    .nc-notifications-page-empty p {
+        margin: 8px 0 0;
+        color: #877b91;
+        font-size: 12px;
+    }
+</style> {% endblock %} {% block content %} <section class="card pad nc-notifications-page">
+    <header class="nc-notifications-page-header">
+        <div>
+            <h1>Notifications{% if notification_unread_count %} <span class="nc-notification-count">{{ notification_unread_count }}</span>{% endif %} </h1>
+            <p>Updates about activity around your Nodigo Circles account.</p>
+        </div> {% if notification_unread_count %} <form action="{{ url_for('nc_notifications_mark_all_read') }}" method="post" class="nc-notifications-page-actions">
+            <button type="submit" class="nc-notifications-all-read">Mark all as read</button>
+        </form> {% endif %}
+    </header> {% if notifications %} <div class="nc-notifications-page-list"> {% for notification in notifications %} <a class="nc-notification-full-item {% if not notification.is_read %}is-unread{% endif %}" href="{{ url_for('nc_notification_open', notification_id=notification.id) }}">
+            <span class="nc-notification-icon nc-notification-icon-{{ notification.notification_type|default('system')|replace('_', '-') }}" aria-hidden="true"> {% if notification.notification_type == 'post_shared' %}↗ {% elif notification.notification_type == 'friend_request' %}♧ {% elif notification.notification_type == 'friend_accepted' %}✓ {% elif notification.notification_type == 'comment' %}▤ {% elif notification.notification_type == 'like' %}♥ {% else %}✦{% endif %} </span>
+            <span class="nc-notification-copy">
+                <strong>{{ notification.title }}</strong>
+                <span>{{ notification.message }}</span>
+                <small>{% if notification.created_at %}{{ notification.created_at.strftime('%B %d, %Y at %I:%M %p') }}{% endif %}{% if notification.actor_username %} · @{{ notification.actor_username }}{% endif %}</small>
+            </span> {% if not notification.is_read %} <span class="nc-notification-unread-dot" aria-label="Unread"></span>{% endif %} </a> {% endfor %} </div> {% else %} <div class="nc-notifications-page-empty">
+        <h2>You're all caught up.</h2>
+        <p>When someone shares your post or sends another supported update, it will appear here.</p>
+    </div> {% endif %}
+</section> {% endblock %}
