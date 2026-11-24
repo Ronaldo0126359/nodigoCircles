@@ -1,14 +1,462 @@
-{% extends 'nodigo_circles/base.html' %}
-{% set active_page = 'settings' %}
-{% block title %}Settings{% endblock %}
-{% block content %}
-<div class="section-header"><div><span class="eyebrow">MAKE YOUR SPACE YOURS</span><h1>Settings</h1><p>Shape your profile, your privacy, and the things you see.</p></div></div>
-<div class="settings-layout">
-<nav class="card pad settings-menu"><a class="active" href="#profile-settings">Profile</a><a href="#account-settings">Account</a><a href="#privacy-settings">Privacy</a><a href="#notification-settings">Notifications</a><a href="#appearance-settings">Appearance</a></nav>
-<div class="column">
-<form class="card" data-settings-save id="profile-settings"><div class="settings-section"><span class="eyebrow">YOUR PUBLIC SPACE</span><h3 style="margin-top:4px">Profile details</h3><p>What other people see when they visit your Nodigo Circles.</p><div class="settings-form-grid"><div><label class="field-label" for="displayName">Display name</label><input class="form-control" id="displayName" value="Rae Santos"></div><div><label class="field-label" for="handle">Handle</label><input class="form-control" id="handle" value="rae.makes"></div><div style="grid-column:1/-1"><label class="field-label" for="bio">Bio</label><textarea class="form-control" id="bio" rows="3">Designer who codes. Collecting tiny tools, warm interfaces, and proof that small things can be meaningful.</textarea></div><div><label class="field-label" for="location">Location</label><input class="form-control" id="location" value="Manila, Philippines"></div><div><label class="field-label" for="website">Website</label><input class="form-control" id="website" value="https://rae.design"></div></div></div><div class="settings-section"><button type="submit" class="btn btn-primary">Save profile changes</button></div></form>
-<form class="card" data-settings-save id="privacy-settings"><div class="settings-section"><span class="eyebrow">YOUR COMFORT COMES FIRST</span><h3 style="margin-top:4px">Privacy & visibility</h3><p>Choose how open your Nodigo Circles feels.</p><div class="toggle-row"><div><strong>Show activity on my profile</strong><small>Let visitors see recent public activity.</small></div><input class="toggle" type="checkbox" checked aria-label="Show activity"></div><div class="toggle-row"><div><strong>Allow connection requests</strong><small>Let other makers connect with you.</small></div><input class="toggle" type="checkbox" checked aria-label="Allow connection requests"></div><div class="toggle-row"><div><strong>Show online status</strong><small>Display when you were last around.</small></div><input class="toggle" type="checkbox" aria-label="Show online status"></div></div><div class="settings-section"><button type="submit" class="btn btn-primary">Save privacy settings</button></div></form>
-<form class="card" data-settings-save id="notification-settings"><div class="settings-section"><span class="eyebrow">JUST THE GOOD SIGNAL</span><h3 style="margin-top:4px">Notifications</h3><p>Pick the updates that are worth a little interruption.</p><div class="toggle-row"><div><strong>Kudos and notes</strong><small>When people react or comment on your posts.</small></div><input class="toggle" type="checkbox" checked aria-label="Kudos and notes"></div><div class="toggle-row"><div><strong>New connections</strong><small>When someone follows or connects with you.</small></div><input class="toggle" type="checkbox" checked aria-label="New connections"></div><div class="toggle-row"><div><strong>Circle activity</strong><small>New posts and events from circles you joined.</small></div><input class="toggle" type="checkbox" checked aria-label="Circle activity"></div></div><div class="settings-section"><button type="submit" class="btn btn-primary">Save notification settings</button></div></form>
-<form class="card" data-settings-save id="appearance-settings"><div class="settings-section"><span class="eyebrow">A LITTLE PERSONALITY</span><h3 style="margin-top:4px">Appearance</h3><p>Choose the vibe that feels like you.</p><label class="field-label" for="accent">Accent color</label><select class="form-control" id="accent"><option>Nodigo Circles plum</option><option>Garden mint</option><option>Sunset coral</option><option>Sky blue</option></select></div><div class="settings-section"><button type="submit" class="btn btn-primary">Save appearance</button></div></form>
-</div></div>
-{% endblock %}
+{% extends "nc/base.html" %} {% block title %}Settings{% endblock %} {% block head %} <style>
+    body[data-nc-theme="dark"] {
+        --ink: #f4effb;
+        --ink-soft: #d2c9df;
+        --muted: #aaa0b7;
+        --line: #393143;
+        --paper: #17131d;
+        --card: #211b29;
+        background: var(--paper);
+        color: var(--ink);
+    }
+
+    body[data-nc-theme="dark"] .card,
+    body[data-nc-theme="dark"] .settings-panel {
+        background: var(--card);
+        color: var(--ink);
+        border-color: var(--line);
+    }
+
+    body[data-nc-theme="dark"] input,
+    body[data-nc-theme="dark"] select {
+        background: #17131d;
+        color: var(--ink);
+        border-color: var(--line);
+    }
+
+    body[data-nc-theme="dark"] .settings-section {
+        border-color: var(--line);
+    }
+
+    body[data-nc-theme="dark"] .settings-menu a.active {
+        background: #382b50;
+        color: #d9c9ff;
+    }
+
+    body[data-nc-theme="dark"] .toggle-row {
+        border-color: var(--line);
+    }
+
+    .settings-panel {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+    }
+
+    .settings-heading {
+        padding: 22px 22px 16px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .settings-heading h1 {
+        margin: 0 0 5px;
+        font-size: 22px;
+        color: var(--ink);
+    }
+
+    .settings-heading p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+    }
+
+    .settings-section {
+        padding: 20px 22px;
+        border-bottom: 1px solid #f1ebf4;
+    }
+
+    .settings-section:last-child {
+        border-bottom: 0;
+    }
+
+    .settings-section h3 {
+        margin: 0 0 5px;
+        font-size: 15px;
+    }
+
+    .settings-section>p {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 0 0 15px;
+    }
+
+    .settings-form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 13px;
+    }
+
+    .settings-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .settings-field label {
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--ink-soft);
+    }
+
+    .settings-field input,
+    .settings-field select {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px 11px;
+        font: inherit;
+        font-size: 12px;
+        color: var(--ink);
+        background: var(--card);
+    }
+
+    .settings-help {
+        color: var(--muted);
+        font-size: 10px;
+    }
+
+    .settings-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 16px;
+    }
+
+    .settings-save {
+        border: 0;
+        border-radius: 9px;
+        background: var(--plum);
+        color: white;
+        padding: 10px 16px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .settings-menu a {
+        display: block;
+        padding: 10px 11px;
+        border-radius: 9px;
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--muted);
+        text-decoration: none;
+    }
+
+    .settings-menu a.active,
+    .settings-menu a:hover {
+        background: #eee7ff;
+        color: var(--plum);
+    }
+
+    .settings-layout {
+        display: grid;
+        grid-template-columns: 180px minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .settings-menu {
+        align-self: start;
+    }
+
+    .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid #f2edf4;
+    }
+
+    .toggle-row:last-child {
+        border-bottom: 0;
+    }
+
+    .toggle-row strong {
+        display: block;
+        font-size: 12px;
+    }
+
+    .toggle-row small {
+        display: block;
+        color: var(--muted);
+        font-size: 10px;
+        margin-top: 3px;
+    }
+
+    .toggle {
+        appearance: none;
+        width: 38px;
+        height: 22px;
+        background: #d5cedd;
+        border-radius: 99px;
+        position: relative;
+        flex: 0 0 auto;
+        cursor: pointer;
+        transition: .15s;
+    }
+
+    .toggle:before {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: white;
+        box-shadow: 0 1px 3px #0002;
+        transition: .15s;
+    }
+
+    .toggle:checked {
+        background: var(--plum);
+    }
+
+    .toggle:checked:before {
+        left: 19px;
+    }
+
+    .settings-divider {
+        height: 1px;
+        background: var(--line);
+        margin: 16px 0;
+    }
+
+    @media(max-width:800px) {
+        .settings-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .settings-menu {
+            display: flex;
+            overflow-x: auto;
+            gap: 5px;
+        }
+
+        .settings-menu a {
+            white-space: nowrap;
+        }
+    }
+
+    @media(max-width:480px) {
+        .settings-form-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .settings-section,
+        .settings-heading {
+            padding: 16px;
+        }
+    }
+.password-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.password-input-wrap input {
+    width: 100%;
+    padding-right: 65px;
+}
+
+.toggle-password {
+    position: absolute;
+    right: 12px;
+    border: none;
+    background: transparent;
+    color: var(--plum);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 5px;
+}
+
+.toggle-password:hover {
+    color: var(--plum-deep);
+}
+</style> {% endblock %} {% block content %} <div class="settings-layout">
+    <nav class="card settings-menu" aria-label="Settings sections">
+        <a class="active" href="#account">Account</a>
+        <a href="#privacy">Privacy &amp; Security</a>
+        <a href="#notifications">Notifications</a>
+        <a href="#appearance">Appearance</a>
+        <a href="#general">General</a>
+    </nav>
+    <div class="settings-panel">
+        <header class="settings-heading">
+            <h1>Settings</h1>
+            <p>Make Nodigo Circles feel like your space.</p>
+        </header>
+        <section class="settings-section" id="account">
+            <h3>Account</h3>
+            <p>Manage the name people see and the username they use to find you.</p>
+            <form method="post" action="{{ url_for('nc_settings_page') }}">
+                <input type="hidden" name="action" value="account">
+                <div class="settings-form-grid">
+                    <div class="settings-field">
+                        <label for="display_name">Display name</label>
+                        <input id="display_name" name="display_name" maxlength="60" required value="{{ account.display_name or account.username }}">
+                    </div>
+                    <div class="settings-field">
+                        <label for="username">Username</label>
+                        <input id="username" name="username" minlength="3" maxlength="30" pattern="[a-zA-Z0-9_.-]+" required value="{{ account.username }}">
+                        <span class="settings-help">3–30 letters, numbers, dots, underscores, or hyphens.</span>
+                    </div>
+                </div>
+                <div class="settings-divider"></div>
+                <h3>Change password</h3>
+                <p>Leave the new password fields blank if you do not want to change it.</p>
+                <div class="settings-form-grid">
+                    <div class="settings-field">
+                        <label for="current_password">Current password</label>
+                        <div class="password-input-wrap">
+                            <input
+                                id="current_password"
+                                name="current_password"
+                                type="password"
+                                autocomplete="current-password"
+                            >
+                            <button type="button" class="toggle-password"
+                                    data-target="current_password">Show</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-field">
+                        <label for="new_password">New password</label>
+                        <div class="password-input-wrap">
+                            <input
+                                id="new_password"
+                                name="new_password"
+                                type="password"
+                                autocomplete="new-password"
+                            >
+                            <button type="button" class="toggle-password"
+                                    data-target="new_password">Show</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-field">
+                        <label for="confirm_password">Confirm new password</label>
+                        <div class="password-input-wrap">
+                            <input
+                                id="confirm_password"
+                                name="confirm_password"
+                                type="password"
+                                autocomplete="new-password"
+                            >
+                            <button type="button" class="toggle-password"
+                                    data-target="confirm_password">Show</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="settings-actions">
+                    <button class="settings-save" type="submit">Save account</button>
+                </div>
+            </form>
+        </section>
+        <form method="post" action="{{ url_for('nc_settings_page') }}">
+            <input type="hidden" name="action" value="preferences">
+            <section class="settings-section" id="privacy">
+                <h3>Privacy &amp; Security</h3>
+                <p>Choose who can view your Nodigo Circles profile.</p>
+                <div class="toggle-row">
+                    <div>
+                        <strong>Private profile</strong>
+                        <small>When enabled, only you can view your profile page. This setting must also be enforced on profile and search routes.</small>
+                    </div>
+                    <input class="toggle" type="checkbox" name="profile_private" {% if settings.profile_private %}checked{% endif %} aria-label="Private profile">
+                </div>
+            </section>
+            <section class="settings-section" id="notifications">
+                <h3>Notifications</h3>
+                <p>Choose which activity notifications you want to receive.</p>
+                <div class="toggle-row">
+                    <div>
+                        <strong>New posts</strong>
+                        <small>When people in your network publish a post.</small>
+                    </div>
+                    <input class="toggle" type="checkbox" name="notify_new_posts" {% if settings.notify_new_posts %}checked{% endif %} aria-label="Notify me about new posts">
+                </div>
+                <div class="toggle-row">
+                    <div>
+                        <strong>Post shares</strong>
+                        <small>When someone shares one of your posts.</small>
+                    </div>
+                    <input class="toggle" type="checkbox" name="notify_post_shares" {% if settings.notify_post_shares %}checked{% endif %} aria-label="Notify me about post shares">
+                </div>
+                <div class="toggle-row">
+                    <div>
+                        <strong>Private messages</strong>
+                        <small>Preference is saved for direct-message notification integration.</small>
+                    </div>
+                    <input class="toggle" type="checkbox" name="notify_messages" {% if settings.notify_messages %}checked{% endif %} aria-label="Notify me about private messages">
+                </div>
+            </section>
+            <section class="settings-section" id="appearance">
+                <h3>Appearance</h3>
+                <p>Choose how Nodigo Circles looks on this device.</p>
+                <div class="settings-form-grid">
+                    <div class="settings-field">
+                        <label for="theme">Theme</label>
+                        <select id="theme" name="theme">
+                            <option value="light" {% if settings.theme == 'light' %}selected{% endif %}>Light</option>
+                            <option value="dark" {% if settings.theme == 'dark' %}selected{% endif %}>Dark</option>
+                            <option value="system" {% if settings.theme == 'system' %}selected{% endif %}>Use device setting</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+            <section class="settings-section" id="general">
+                <h3>General</h3>
+                <p>Set your preferred timezone.</p>
+                <div class="settings-form-grid">
+                    <div class="settings-field">
+                        <label for="timezone">Timezone</label>
+                        <select id="timezone" name="timezone"> {% for tz in ['Asia/Manila','Asia/Singapore','Asia/Tokyo','Asia/Dubai','Europe/London','Europe/Paris','America/Los_Angeles','America/Denver','America/Chicago','America/New_York','UTC'] %} <option value="{{ tz }}" {% if settings.timezone == tz %}selected{% endif %}>{{ tz }}</option> {% endfor %} </select>
+                    </div>
+                </div>
+            </section>
+            <div class="settings-section settings-actions">
+                <button class="settings-save" type="submit">Save preferences</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const themeSelect = document.getElementById("theme");
+        if (!themeSelect) return;
+
+        function applyTheme() {
+                const value = themeSelect.value;
+
+                document.body.dataset.ncTheme =
+                    value === "system"
+                        ? (window.matchMedia("(prefers-color-scheme: dark)").matches
+                            ? "dark"
+                            : "light")
+                        : value;
+            }
+        themeSelect.addEventListener("change", applyTheme);
+        applyTheme();
+    });
+document.querySelectorAll('.toggle-password').forEach(button => {
+    button.addEventListener('click', () => {
+        const targetId = button.dataset.target;
+        const passwordInput = document.getElementById(targetId);
+
+        if (!passwordInput) return;
+
+        const isPasswordHidden = passwordInput.type === 'password';
+
+        passwordInput.type = isPasswordHidden ? 'text' : 'password';
+        button.textContent = isPasswordHidden ? 'Hide' : 'Show';
+        button.setAttribute(
+            'aria-label',
+            `${isPasswordHidden ? 'Hide' : 'Show'} password`
+        );
+    });
+});
+</script> {% endblock %}

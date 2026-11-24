@@ -1,0 +1,16 @@
+/* Nodigo Circles Settings additions */
+.settings-panel { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.settings-heading { padding:22px 22px 16px; border-bottom:1px solid var(--line); }
+.settings-heading h1 { margin:0 0 5px; font-size:22px; color:var(--ink); }
+.settings-heading p { margin:0; color:var(--muted); font-size:12px; }
+.settings-field { display:flex; flex-direction:column; gap:6px; }
+.settings-field label { font-size:11px; font-weight:800; color:var(--ink-soft); }
+.settings-field input,.settings-field select { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:9px; padding:10px 11px; font:inherit; font-size:12px; color:var(--ink); background:var(--card); }
+.settings-help { color:var(--muted); font-size:10px; }
+.settings-actions { display:flex; justify-content:flex-end; margin-top:16px; }
+.settings-save { border:0; border-radius:9px; background:var(--plum); color:white; padding:10px 16px; font-weight:800; cursor:pointer; }
+body[data-nc-theme="dark"] { --ink:#f4effb; --ink-soft:#d2c9df; --muted:#aaa0b7; --line:#393143; --paper:#17131d; --card:#211b29; background:var(--paper); color:var(--ink); }
+body[data-nc-theme="dark"] .card, body[data-nc-theme="dark"] .settings-panel { background:var(--card); color:var(--ink); border-color:var(--line); }
+body[data-nc-theme="dark"] input, body[data-nc-theme="dark"] select { background:#17131d; color:var(--ink); border-color:var(--line); }
+@media(max-width:800px) { .settings-layout { grid-template-columns:1fr; } .settings-menu { display:flex; overflow-x:auto; gap:5px; } .settings-menu a { white-space:nowrap; } }
+@media(max-width:480px) { .settings-form-grid { grid-template-columns:1fr; } }

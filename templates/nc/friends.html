@@ -1,0 +1,791 @@
+
+{% extends "nc/base.html" %}
+{% set active_page = 'friends' %}
+{% block title %}Friends Directory{% endblock %}
+
+{% block head %}
+<style>
+/* =========================================
+   NODIGO CIRCLES - FRIENDS DIRECTORY
+========================================= */
+
+.nc-friends-page {
+    --friends-purple: #7650dc;
+    --friends-purple-dark: #5936b5;
+    --friends-muted: #858096;
+    --friends-border: rgba(125, 100, 160, .15);
+
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 0 50px;
+    color: var(--text, #242033);
+}
+
+.nc-friends-page * {
+    box-sizing: border-box;
+}
+
+.nc-friends-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 20px 4px;
+    color: var(--muted, #858096);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color .2s ease, transform .2s ease;
+}
+
+.nc-friends-back:hover {
+    color: var(--friends-purple);
+    transform: translateX(-3px);
+}
+
+/* Hero */
+
+.nc-friends-hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    padding: 34px;
+    margin-bottom: 24px;
+    border-radius: 24px;
+    background:
+        radial-gradient(circle at 90% 10%, rgba(255,255,255,.23), transparent 27%),
+        linear-gradient(120deg, #6540c8 0%, #8759e8 52%, #a77bea 100%);
+    color: white;
+    box-shadow: 0 14px 35px rgba(105, 65, 190, .19);
+}
+
+.nc-friends-hero::before,
+.nc-friends-hero::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.nc-friends-hero::before {
+    width: 230px;
+    height: 230px;
+    right: 90px;
+    top: -145px;
+}
+
+.nc-friends-hero::after {
+    width: 170px;
+    height: 170px;
+    right: -45px;
+    bottom: -115px;
+}
+
+.nc-friends-hero-content {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+}
+
+.nc-friends-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 12px;
+    padding: 6px 11px;
+    border: 1px solid rgba(255,255,255,.23);
+    border-radius: 30px;
+    background: rgba(255,255,255,.13);
+    color: rgba(255,255,255,.95);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .8px;
+    text-transform: uppercase;
+}
+
+.nc-friends-hero h1 {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(25px, 4vw, 36px);
+    line-height: 1.2;
+    font-weight: 850;
+    letter-spacing: -.8px;
+    overflow-wrap: anywhere;
+}
+
+.nc-friends-hero p {
+    margin: 10px 0 0;
+    color: rgba(255,255,255,.82);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.nc-friends-hero-stat {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 150px;
+    padding: 17px 20px;
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 18px;
+    background: rgba(255,255,255,.15);
+    backdrop-filter: blur(12px);
+}
+
+.nc-friends-stat-icon {
+    display: grid;
+    place-items: center;
+    width: 43px;
+    height: 43px;
+    flex: 0 0 auto;
+    border-radius: 14px;
+    background: rgba(255,255,255,.2);
+    font-size: 20px;
+}
+
+.nc-friends-stat-number {
+    display: block;
+    color: white;
+    font-size: 25px;
+    line-height: 1.1;
+    font-weight: 850;
+}
+
+.nc-friends-stat-label {
+    display: block;
+    margin-top: 4px;
+    color: rgba(255,255,255,.8);
+    font-size: 11px;
+    font-weight: 650;
+}
+
+/* Search */
+
+.nc-friends-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.nc-friends-toolbar-label {
+    min-width: 0;
+}
+
+.nc-friends-toolbar-label h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -.3px;
+}
+
+.nc-friends-toolbar-label p {
+    margin: 5px 0 0;
+    color: var(--muted, #858096);
+    font-size: 12px;
+}
+
+.nc-friends-search {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: min(440px, 100%);
+    padding: 6px;
+    border: 1px solid var(--friends-border);
+    border-radius: 15px;
+    background: var(--card, #fff);
+    box-shadow: 0 5px 18px rgba(40, 25, 60, .035);
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.nc-friends-search:focus-within {
+    border-color: var(--friends-purple);
+    box-shadow: 0 0 0 3px rgba(118,80,220,.10);
+}
+
+.nc-friends-search-icon {
+    flex: 0 0 auto;
+    padding-left: 9px;
+    color: var(--muted, #858096);
+    font-size: 17px;
+}
+
+.nc-friends-search input {
+    width: 100%;
+    min-width: 0;
+    height: 39px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--text, #242033);
+    font: inherit;
+    font-size: 13px;
+}
+
+.nc-friends-search input::placeholder {
+    color: var(--muted, #9993a8);
+}
+
+.nc-friends-search button {
+    flex: 0 0 auto;
+    height: 39px;
+    padding: 0 19px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--friends-purple);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.nc-friends-search button:hover {
+    background: var(--friends-purple-dark);
+    transform: translateY(-1px);
+}
+
+/* Friend grid */
+
+.nc-friends-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.nc-friend-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    min-width: 0;
+    padding: 19px;
+    border: 1px solid var(--friends-border);
+    border-radius: 19px;
+    background: var(--card, #fff);
+    box-shadow: 0 5px 18px rgba(40, 25, 60, .035);
+    text-decoration: none;
+    color: inherit;
+    transition:
+        transform .22s ease,
+        border-color .22s ease,
+        box-shadow .22s ease;
+}
+
+.nc-friend-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(118,80,220,.35);
+    box-shadow: 0 12px 27px rgba(65, 40, 110, .09);
+}
+
+.nc-friend-avatar-wrap {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.nc-friend-avatar {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    overflow: hidden;
+    border-radius: 19px;
+    background: linear-gradient(145deg, #7951df, #b18bea);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 850;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+}
+
+.nc-friend-online-indicator {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 13px;
+    height: 13px;
+    border: 2px solid var(--card, #fff);
+    border-radius: 50%;
+    background: #b5b1bf;
+}
+
+.nc-friend-online-indicator.is-online {
+    background: #20c58a;
+}
+
+.nc-friend-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.nc-friend-name {
+    display: block;
+    overflow: hidden;
+    color: var(--text, #242033);
+    font-size: 15px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nc-friend-username {
+    display: block;
+    margin-top: 4px;
+    overflow: hidden;
+    color: var(--muted, #858096);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nc-friend-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 9px;
+    color: var(--muted, #858096);
+    font-size: 10px;
+}
+
+.nc-friend-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+}
+
+.nc-friend-status.online {
+    color: #16a875;
+}
+
+.nc-friend-status.offline {
+    color: var(--muted, #858096);
+}
+
+.nc-friend-meta-separator {
+    opacity: .5;
+}
+
+.nc-friend-arrow {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 11px;
+    background: rgba(118,80,220,.07);
+    color: var(--friends-purple);
+    font-size: 19px;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.nc-friend-card:hover .nc-friend-arrow {
+    background: var(--friends-purple);
+    color: #fff;
+    transform: translateX(2px);
+}
+
+/* Empty state */
+
+.nc-friends-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 260px;
+    padding: 35px 20px;
+    border: 1px dashed rgba(125,100,160,.27);
+    border-radius: 22px;
+    background: var(--card, #fff);
+    text-align: center;
+}
+
+.nc-friends-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 66px;
+    height: 66px;
+    margin-bottom: 16px;
+    border-radius: 22px;
+    background: rgba(118,80,220,.10);
+    color: var(--friends-purple);
+    font-size: 28px;
+}
+
+.nc-friends-empty h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.nc-friends-empty p {
+    max-width: 340px;
+    margin: 8px 0 0;
+    color: var(--muted, #858096);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.nc-friends-clear {
+    display: inline-flex;
+    margin-top: 16px;
+    padding: 9px 15px;
+    border-radius: 10px;
+    background: rgba(118,80,220,.10);
+    color: var(--friends-purple);
+    font-size: 12px;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+/* Pagination */
+
+.nc-friends-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 22px;
+    padding: 17px 19px;
+    border: 1px solid var(--friends-border);
+    border-radius: 17px;
+    background: var(--card, #fff);
+    box-shadow: 0 5px 18px rgba(40, 25, 60, .03);
+}
+
+.nc-friends-pagination-info {
+    color: var(--muted, #858096);
+    font-size: 12px;
+}
+
+.nc-friends-pagination-info strong {
+    color: var(--text, #242033);
+}
+
+.nc-friends-pagination-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.nc-friends-page-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--friends-border);
+    border-radius: 10px;
+    background: var(--card, #fff);
+    color: var(--text, #242033);
+    font-size: 12px;
+    font-weight: 750;
+    text-decoration: none;
+    transition: all .2s ease;
+}
+
+.nc-friends-page-link:hover {
+    border-color: var(--friends-purple);
+    color: var(--friends-purple);
+}
+
+.nc-friends-page-link.current {
+    border-color: var(--friends-purple);
+    background: var(--friends-purple);
+    color: white;
+}
+
+.nc-friends-page-link.disabled {
+    opacity: .4;
+    pointer-events: none;
+}
+
+/* Responsive */
+
+@media (max-width: 700px) {
+    .nc-friends-page {
+        padding-top: 5px;
+    }
+
+    .nc-friends-hero {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 25px 22px;
+        border-radius: 20px;
+    }
+
+    .nc-friends-hero-stat {
+        min-width: 0;
+        padding: 12px 15px;
+    }
+
+    .nc-friends-stat-icon {
+        width: 38px;
+        height: 38px;
+    }
+
+    .nc-friends-stat-number {
+        font-size: 21px;
+    }
+
+    .nc-friends-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .nc-friends-search {
+        width: 100%;
+    }
+
+    .nc-friends-grid {
+        grid-template-columns: 1fr;
+        gap: 11px;
+    }
+}
+
+@media (max-width: 430px) {
+    .nc-friend-card {
+        gap: 12px;
+        padding: 15px;
+    }
+
+    .nc-friend-avatar {
+        width: 50px;
+        height: 50px;
+        border-radius: 16px;
+        font-size: 18px;
+    }
+
+    .nc-friend-name {
+        font-size: 14px;
+    }
+
+    .nc-friend-arrow {
+        width: 29px;
+        height: 29px;
+    }
+
+    .nc-friends-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .nc-friends-pagination-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nc-friends-page">
+
+    <a class="nc-friends-back"
+    href="{{ url_for('nc_profile_details', username=profile_user.username) }}">
+        <span aria-hidden="true">←</span>
+        Back to profile
+    </a>
+
+    <!-- Header -->
+    <section class="nc-friends-hero">
+        <div class="nc-friends-hero-content">
+            <div class="nc-friends-eyebrow">
+                <span aria-hidden="true">✦</span>
+                Community connections
+            </div>
+
+            <h1>
+                {% if is_own_directory %}
+                    Your Friends
+                {% else %}
+                    {{ profile_user.display_name }}'s Friends
+                {% endif %}
+            </h1>
+
+            <p>
+                {% if is_own_directory %}
+                    All the people you're connected with in Nodigo Circles.
+                {% else %}
+                    Discover the people connected with {{ profile_user.display_name }}.
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="nc-friends-hero-stat">
+            <div class="nc-friends-stat-icon" aria-hidden="true">♧</div>
+            <div>
+                <span class="nc-friends-stat-number">
+                    {{ total_friends }}
+                </span>
+                <span class="nc-friends-stat-label">
+                    Accepted friends
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Search toolbar -->
+    <section class="nc-friends-toolbar">
+        <div class="nc-friends-toolbar-label">
+            <h2>Connections</h2>
+            <p>Find someone by their name or username.</p>
+        </div>
+
+        <form class="nc-friends-search"
+            method="GET"
+            action="{{ url_for('nc_friends_directory', username=profile_user.username) }}">
+
+            <span class="nc-friends-search-icon" aria-hidden="true">⌕</span>
+
+            <input
+                type="search"
+                name="q"
+                value="{{ search_query }}"
+                placeholder="Search friends..."
+                aria-label="Search friends"
+            >
+
+            <button type="submit">Search</button>
+        </form>
+    </section>
+
+    <!-- Friends list -->
+    {% if friends %}
+        <section class="nc-friends-grid" aria-label="Friends list">
+
+            {% for friend in friends %}
+                <a class="nc-friend-card"
+                href="{{ url_for('nc_profile_details', username=friend.username) }}">
+
+                    <div class="nc-friend-avatar-wrap">
+                        <div class="nc-friend-avatar">
+                            {{ friend.initials }}
+                        </div>
+
+                        <span class="nc-friend-online-indicator
+                            {% if friend.is_online %}is-online{% endif %}"
+                            title="{{ 'Online' if friend.is_online else 'Offline' }}">
+                        </span>
+                    </div>
+
+                    <div class="nc-friend-info">
+                        <span class="nc-friend-name">
+                            {{ friend.display_name }}
+                        </span>
+
+                        <span class="nc-friend-username">
+                            @{{ friend.username }}
+                        </span>
+
+                        <div class="nc-friend-meta">
+                            <span class="nc-friend-status
+                                {{ 'online' if friend.is_online else 'offline' }}">
+                                <span aria-hidden="true">●</span>
+                                {{ 'Online now' if friend.is_online else 'Offline' }}
+                            </span>
+
+                            {% if friend.connected_at %}
+                                <span class="nc-friend-meta-separator">·</span>
+                                <span>
+                                    Friends since
+                                    {{ friend.connected_at.strftime('%b %d, %Y') }}
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <span class="nc-friend-arrow" aria-hidden="true">›</span>
+                </a>
+            {% endfor %}
+
+        </section>
+
+        <!-- Pagination -->
+        <div class="nc-friends-pagination">
+            <div class="nc-friends-pagination-info">
+                Showing <strong>{{ start_item }}–{{ end_item }}</strong>
+                of <strong>{{ total_friends }}</strong> friends
+            </div>
+
+            <div class="nc-friends-pagination-actions">
+                {% if page > 1 %}
+                    <a class="nc-friends-page-link"
+                    href="{{ url_for('nc_friends_directory', username=profile_user.username, page=page-1, q=search_query) }}">
+                        ← Previous
+                    </a>
+                {% else %}
+                    <span class="nc-friends-page-link disabled">← Previous</span>
+                {% endif %}
+
+                <span class="nc-friends-page-link current">
+                    {{ page }} / {{ total_pages }}
+                </span>
+
+                {% if page < total_pages %}
+                    <a class="nc-friends-page-link"
+                    href="{{ url_for('nc_friends_directory', username=profile_user.username, page=page+1, q=search_query) }}">
+                        Next →
+                    </a>
+                {% else %}
+                    <span class="nc-friends-page-link disabled">Next →</span>
+                {% endif %}
+            </div>
+        </div>
+
+    {% else %}
+
+        <!-- Empty state -->
+        <section class="nc-friends-empty">
+            <div class="nc-friends-empty-icon" aria-hidden="true">
+                {% if search_query %}
+                    ⌕
+                {% else %}
+                    ♧
+                {% endif %}
+            </div>
+
+            {% if search_query %}
+                <h3>No matching friends found</h3>
+                <p>
+                    We couldn't find anyone matching
+                    "<strong>{{ search_query }}</strong>".
+                    Try another name or username.
+                </p>
+
+                <a class="nc-friends-clear"
+                href="{{ url_for('nc_friends_directory', username=profile_user.username) }}">
+                    Clear search
+                </a>
+            {% else %}
+                <h3>No friends to show yet</h3>
+                <p>
+                    {% if is_own_directory %}
+                        Your accepted connections will appear here.
+                        Start connecting with people in the community!
+                    {% else %}
+                        This member doesn't have any accepted friends to display yet.
+                    {% endif %}
+                </p>
+
+                {% if is_own_directory %}
+                    <a class="nc-friends-clear"
+                    href="{{ url_for('nodigocircles_home_feed') }}">
+                        Explore community
+                    </a>
+                {% endif %}
+            {% endif %}
+        </section>
+
+    {% endif %}
+
+</div>
+{% endblock %}

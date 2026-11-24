@@ -1,0 +1,204 @@
+{% extends "nc/base.html" %} {% block title %}Private Profile{% endblock %} {% block head %} <style>
+    /* Private Profile Page */
+    .nc-private-page {
+        width: 100%;
+        max-width: 580px;
+        margin: 42px auto;
+        padding: 0 16px;
+        box-sizing: border-box;
+    }
+
+    .nc-private-card {
+        position: relative;
+        overflow: hidden;
+        padding: 36px 28px;
+        text-align: center;
+        border-radius: 18px;
+    }
+
+    .nc-private-icon {
+        width: 76px;
+        height: 76px;
+        margin: 0 auto 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 24px;
+        background: rgba(124, 92, 210, 0.12);
+        font-size: 34px;
+    }
+
+    .nc-private-title {
+        margin: 0;
+        font-size: 23px;
+        font-weight: 750;
+        letter-spacing: -0.5px;
+    }
+
+    .nc-private-description {
+        max-width: 390px;
+        margin: 10px auto 0;
+        font-size: 14px;
+        line-height: 1.65;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-private-divider {
+        height: 1px;
+        margin: 26px 0;
+        background: var(--border, rgba(128, 128, 128, 0.18));
+    }
+
+    /* Friend Request */
+    .nc-private-request {
+        padding: 18px;
+        border: 1px solid var(--border, rgba(128, 128, 128, 0.2));
+        border-radius: 14px;
+        background: var(--surface-secondary, rgba(128, 128, 128, 0.06));
+    }
+
+    .nc-private-request-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .nc-private-request-description {
+        margin: 7px 0 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-private-actions {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+    }
+
+    .nc-private-actions form {
+        margin: 0;
+    }
+
+    .nc-private-actions button,
+    .nc-private-back {
+        min-height: 42px;
+        padding: 10px 17px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 650;
+        cursor: pointer;
+        transition: transform 0.18s ease, opacity 0.18s ease;
+        text-decoration: none;
+    }
+
+    .nc-private-actions button:hover,
+    .nc-private-back:hover {
+        transform: translateY(-1px);
+        opacity: 0.9;
+    }
+
+    .nc-private-accept {
+        border: 1px solid transparent;
+    }
+
+    .nc-private-decline {
+        border: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+        background: transparent;
+        color: inherit;
+    }
+
+    .nc-private-status {
+        margin-top: 20px;
+        padding: 13px 15px;
+        border-radius: 10px;
+        background: var(--surface-secondary, rgba(128, 128, 128, 0.06));
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-private-back-wrapper {
+        margin-top: 24px;
+    }
+
+    .nc-private-back {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border, rgba(128, 128, 128, 0.2));
+        background: transparent;
+        color: inherit;
+    }
+
+    @media (max-width: 480px) {
+        .nc-private-page {
+            margin: 22px auto;
+        }
+
+        .nc-private-card {
+            padding: 28px 18px;
+        }
+
+        .nc-private-title {
+            font-size: 21px;
+        }
+
+        .nc-private-actions {
+            flex-direction: column;
+        }
+
+        .nc-private-actions form,
+        .nc-private-actions button {
+            width: 100%;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+        .nc-private-actions button,
+        .nc-private-back {
+            transition: none;
+        }
+    }
+</style> {% endblock %} {% block content %} <main class="nc-private-page">
+    <section class="card nc-private-card">
+        <div class="nc-private-icon" aria-hidden="true"> 🔒 </div>
+        <h2 class="nc-private-title"> This profile is private </h2>
+        <p class="nc-private-description"> This member has chosen to keep their profile and posts visible only to accepted friends. </p> {% if profile_friendship_status == 'incoming_pending' %} <div class="nc-private-divider"></div>
+        <section class="nc-private-request">
+            <div style="font-size:25px; margin-bottom:10px;" aria-hidden="true"> 👋 </div>
+            <h3 class="nc-private-request-title"> Friend request received </h3>
+            <p class="nc-private-request-description">
+                <strong>{{ profile_user.display_name or profile_user.username }}</strong> wants to connect with you on Nodigo Circles. Accept their request to unlock their private profile.
+            </p>
+            <div class="nc-private-actions">
+                <form method="POST" action="{{ url_for('nc_accept_friend_request', requester_id=profile_user.id) }}">
+                    <button type="submit" class="btn btn-primary nc-private-accept"> ✓ Accept Request </button>
+                </form>
+                <form method="POST" action="{{ url_for('nc_decline_friend_request', requester_id=profile_user.id) }}">
+                    <button type="submit" class="nc-private-decline"> Decline </button>
+                </form>
+            </div>
+        </section> {% elif profile_friendship_status == 'outgoing_pending' %} <div class="nc-private-status">
+            <strong>Request sent</strong>
+            <br> Your friend request is waiting for this member's approval.
+        </div> {% elif profile_friendship_status == 'accepted' %} <div class="nc-private-status">
+            <strong>You are connected!</strong>
+            <br> You are already friends with this member.
+        </div> {% elif profile_friendship_status == 'none' %} <div class="nc-private-request">
+            <div style="font-size:25px; margin-bottom:10px;"> 👋 </div>
+            <h3 class="nc-private-request-title"> Connect with this member </h3>
+            <p class="nc-private-request-description"> Send a friend request to connect. Once accepted, you can view this member's private profile. </p>
+            <div class="nc-private-actions">
+                <form method="POST" action="{{ url_for('nc_send_friend_request', recipient_id=profile_user.id) }}">
+                    <button type="submit" class="btn btn-primary"> + Add Friend </button>
+                </form>
+            </div>
+        </div> {% else %} <div class="nc-private-status"> You need to be an accepted friend to view this profile. </div> {% endif %} <div class="nc-private-back-wrapper">
+            <a class="nc-private-back" href="{{ url_for('nodigocircles_home_feed') }}"> ← Back to community </a>
+        </div>
+    </section>
+</main> {% endblock %}

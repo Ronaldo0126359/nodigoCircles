@@ -625,20 +625,843 @@
         cursor: default;
     }
 
-.nc-feed-empty { text-align: center; padding: 32px 24px; }
-.nc-feed-empty[hidden] { display: none !important; }
-.nc-feed-empty h2 { margin: 10px 0 8px; }
-.nc-feed-empty p { max-width: 520px; margin: 0 auto 18px; color: var(--muted, #727586); line-height: 1.6; }
-.nc-feed-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 16px; background: rgba(139, 113, 213, .12); color: var(--plum, #8b71d5); font-size: 25px; }
+    .nc-feed-empty {
+        text-align: center;
+        padding: 32px 24px;
+    }
+
+    .nc-feed-empty[hidden] {
+        display: none !important;
+    }
+
+    .nc-feed-empty h2 {
+        margin: 10px 0 8px;
+    }
+
+    .nc-feed-empty p {
+        max-width: 520px;
+        margin: 0 auto 18px;
+        color: var(--muted, #727586);
+        line-height: 1.6;
+    }
+
+    .nc-feed-empty-icon {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 12px;
+        border-radius: 16px;
+        background: rgba(139, 113, 213, .12);
+        color: var(--plum, #8b71d5);
+        font-size: 25px;
+    }
 
     /* Profile links in feed cards are real links to database-backed profile details. */
-    .nc-profile-link { color: inherit; text-decoration: none; }
-    .nc-profile-link:hover { color: var(--plum, #7957b9); text-decoration: underline; text-underline-offset: 3px; }
-    .nc-feed-avatar-link { display: inline-flex; flex: 0 0 auto; border-radius: 50%; text-decoration: none !important; }
-    .nc-feed-avatar-link:focus-visible, .nc-profile-link:focus-visible, .nc-profile-handle:focus-visible { outline: 2px solid #9673cf; outline-offset: 3px; border-radius: 5px; }
-    .nc-profile-handle { color: var(--muted, #81788f); text-decoration: none; }
-    .nc-profile-handle:hover { color: var(--plum, #7957b9); text-decoration: underline; }
-  </style> {% endblock %} {% block content %} {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %} <div class="column" aria-live="polite"> {% for category, message in messages %} <div class="card pad" role="status" style="margin-bottom:12px; border-left:4px solid {% if category == 'success' %}#36a977{% elif category == 'error' %}#d95757{% else %}#8b71d5{% endif %};">{{ message }}</div> {% endfor %} </div> {% endif %} {% endwith %} <section class="card page-banner">
+    .nc-profile-link {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .nc-profile-link:hover {
+        color: var(--plum, #7957b9);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .nc-feed-avatar-link {
+        display: inline-flex;
+        flex: 0 0 auto;
+        border-radius: 50%;
+        text-decoration: none !important;
+    }
+
+    .nc-feed-avatar-link:focus-visible,
+    .nc-profile-link:focus-visible,
+    .nc-profile-handle:focus-visible {
+        outline: 2px solid #9673cf;
+        outline-offset: 3px;
+        border-radius: 5px;
+    }
+
+    .nc-profile-handle {
+        color: var(--muted, #81788f);
+        text-decoration: none;
+    }
+
+    .nc-profile-handle:hover {
+        color: var(--plum, #7957b9);
+        text-decoration: underline;
+    }
+
+    body[data-nc-theme="dark"] .nc-story-form {
+        background: var(--card);
+        color: var(--ink);
+    }
+
+    body[data-nc-theme="dark"] .nc-story-form .nc-story-form-note,
+    body[data-nc-theme="dark"] .nc-story-form label {
+        color: var(--ink-soft);
+    }
+
+    body[data-nc-theme="dark"] .nc-story-form textarea,
+    body[data-nc-theme="dark"] .nc-story-form input[type="file"],
+    body[data-nc-theme="dark"] .nc-story-form select {
+        background: var(--paper);
+        color: var(--ink);
+        border-color: var(--line);
+    }
+
+    body[data-nc-theme="dark"] .nc-story-form textarea::placeholder {
+        color: var(--muted);
+    }
+
+    /** Nodigo Circles regular post media composer | Date Added: Nov 15, 2026 **/
+    .nc-post-media-tools {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    .nc-post-media-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 13px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--card);
+        color: var(--plum);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background .2s ease, border-color .2s ease;
+    }
+
+    .nc-post-media-button:hover {
+        background: var(--lilac);
+        border-color: var(--plum);
+    }
+
+    .nc-post-media-limit {
+        color: var(--muted);
+        font-size: 12px;
+    }
+
+    .nc-post-media-preview {
+        margin-top: 14px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--paper);
+    }
+
+    .nc-post-media-preview[hidden] {
+        display: none;
+    }
+
+    #ncPostMediaPreviewContent img,
+    #ncPostMediaPreviewContent video {
+        display: block;
+        width: 100%;
+        max-height: 300px;
+        object-fit: contain;
+        border-radius: 9px;
+        background: #17131d;
+    }
+
+    .nc-remove-post-media {
+        margin-top: 10px;
+        padding: 7px 11px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: #c0394b;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .nc-post-media-message {
+        margin: 7px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+    }
+
+    /* Media displayed inside community feed posts */
+    .nc-post-media {
+        margin-top: 14px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: #17131d;
+    }
+
+    .nc-post-media img,
+    .nc-post-media video {
+        display: block;
+        width: 100%;
+        max-height: 520px;
+        object-fit: contain;
+        background: #17131d;
+    }
+
+    .nc-post-media a {
+        display: block;
+    }
+
+    /** End **/
+    /* Keep avatar and author information in one horizontal row */
+    #postFeed .post-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* Prevent avatar from shrinking */
+    #postFeed .nc-feed-avatar-link {
+        display: inline-flex;
+        flex: 0 0 42px;
+        width: 42px;
+        height: 42px;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Author information occupies the remaining header space */
+    #postFeed .post-person {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    /* Author name and post type stay together */
+    #postFeed .post-author-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px 8px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* Keep username and timestamp underneath the author line */
+    #postFeed .post-time {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+    }
+
+    /* Post caption starts below the complete profile header */
+    #postFeed>.post {
+        display: flex;
+        flex-direction: column;
+    }
+
+    #postFeed>.post>.post-copy {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    /* Media must occupy the full post width */
+    #postFeed .nc-post-media {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        margin: 12px 0 0;
+        box-sizing: border-box;
+        overflow: hidden;
+        border-radius: 13px;
+    }
+
+    /* Images and videos scale inside the media container */
+    #postFeed .nc-post-media img,
+    #postFeed .nc-post-media video {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        max-height: 520px;
+        object-fit: contain;
+        margin: 0;
+    }
+
+    /* Keep post options at the far right */
+    #postFeed .post-header>.icon-button {
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 520px) {
+        #postFeed .post-header {
+            gap: 9px;
+        }
+
+        #postFeed .nc-feed-avatar-link {
+            flex-basis: 38px;
+            width: 38px;
+            height: 38px;
+        }
+
+        #postFeed .nc-post-media img,
+        #postFeed .nc-post-media video {
+            max-height: 420px;
+        }
+    }
+
+    /** Post Option Menu Feature | Date Added: Nov 15, 2026 **/
+    .nc-post-menu {
+        position: relative;
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
+
+    .nc-post-menu-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--ink, #30263e);
+        font-size: 22px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .nc-post-menu-trigger:hover {
+        background: var(--paper);
+    }
+
+    .nc-post-menu-dropdown {
+        position: absolute;
+        top: calc(100% + 7px);
+        right: 0;
+        z-index: 1000;
+        width: 190px;
+        padding: 6px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        box-shadow: 0 12px 35px rgba(30, 20, 45, 0.15);
+    }
+
+    .nc-post-menu-dropdown[hidden] {
+        display: none !important;
+    }
+
+    .nc-post-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        width: 100%;
+        padding: 11px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .nc-post-menu-item:hover {
+        background: var(--paper);
+    }
+
+    .nc-post-menu-icon {
+        width: 19px;
+        text-align: center;
+        font-size: 17px;
+    }
+
+    .nc-post-menu-divider {
+        height: 1px;
+        margin: 5px 7px;
+        background: var(--line);
+    }
+
+    .nc-post-delete-item {
+        color: #dc3545;
+    }
+
+    .nc-post-delete-item:hover {
+        background: rgba(220, 53, 69, 0.08);
+        color: #c82333;
+    }
+
+    .nc-delete-post-form {
+        margin: 0;
+        padding: 0;
+    }
+
+    /* =====================================================
+   EDIT POST DIALOG
+   ===================================================== */
+    .nc-edit-post-dialog {
+        width: min(520px, calc(100% - 30px));
+        max-width: 520px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--card);
+        color: var(--ink);
+        box-shadow: 0 25px 80px rgba(20, 10, 40, 0.25);
+    }
+
+    .nc-edit-post-dialog::backdrop {
+        background: rgba(20, 15, 30, 0.58);
+        backdrop-filter: blur(3px);
+    }
+
+    .nc-edit-post-dialog form {
+        margin: 0;
+    }
+
+    .nc-edit-post-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 21px 23px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .nc-edit-post-header h2 {
+        margin: 5px 0 0;
+        font-size: 21px;
+        color: var(--ink);
+    }
+
+    .nc-edit-post-close {
+        width: 35px;
+        height: 35px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 24px;
+        cursor: pointer;
+    }
+
+    .nc-edit-post-body {
+        display: flex;
+        flex-direction: column;
+        padding: 22px 23px;
+    }
+
+    .nc-edit-post-body label {
+        margin: 0 0 8px;
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .nc-edit-post-body textarea,
+    .nc-edit-post-body select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px 13px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        outline: none;
+        background: var(--card);
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+    }
+
+    .nc-edit-post-body textarea {
+        min-height: 130px;
+        resize: vertical;
+        line-height: 1.6;
+    }
+
+    .nc-edit-post-body textarea:focus,
+    .nc-edit-post-body select:focus {
+        border-color: var(--plum);
+        box-shadow: 0 0 0 3px rgba(110, 75, 209, 0.10);
+    }
+
+    .nc-edit-post-counter {
+        margin: 7px 0 18px;
+        color: var(--muted);
+        font-size: 11px;
+        text-align: right;
+    }
+
+    .nc-edit-post-note {
+        margin: 12px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .nc-edit-post-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 16px 23px;
+        border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 520px) {
+        .nc-post-menu-dropdown {
+            width: 175px;
+        }
+
+        .nc-edit-post-header,
+        .nc-edit-post-body,
+        .nc-edit-post-footer {
+            padding-left: 17px;
+            padding-right: 17px;
+        }
+    }
+
+    /* Completely hide posts that do not match the selected filter. */
+    #postFeed>.post[hidden] {
+        display: none !important;
+    }
+
+    /* Keep the filtered empty state hidden when posts are available. */
+    #filteredFeedEmpty[hidden] {
+        display: none !important;
+    }
+
+    /* Active filter button. */
+    .section-header .pills [data-filter-target].active {
+        background: var(--plum, #7957b9);
+        color: #fff;
+        border-color: var(--plum, #7957b9);
+    }
+
+    /* Keyboard accessibility. */
+    .section-header .pills [data-filter-target]:focus-visible {
+        outline: 3px solid #a993df;
+        outline-offset: 3px;
+    }
+
+    .post-edited-label {
+        color: var(--muted, #81788f);
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /** Comments Feature | Date Added: Nov 16, 2026 **/
+    /* ==========================================================
+   NODIGO CIRCLES — POST COMMENTS MODAL
+   Date Added: November 16, 2026
+   ========================================================== */
+    .nc-comments-dialog {
+        width: min(620px, calc(100vw - 28px));
+        max-width: none;
+        max-height: min(86vh, 760px);
+        padding: 0;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 20px;
+        color: var(--ink, #30283b);
+        background: var(--card, #fff);
+        box-shadow: 0 24px 85px rgba(20, 12, 34, .35);
+        overflow: hidden;
+    }
+
+    .nc-comments-dialog::backdrop {
+        background: rgba(22, 16, 31, .68);
+        backdrop-filter: blur(4px);
+    }
+
+    .nc-comments-shell {
+        display: flex;
+        flex-direction: column;
+        max-height: min(86vh, 760px);
+    }
+
+    .nc-comments-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 18px 20px;
+        border-bottom: 1px solid var(--line, #e7e1ed);
+    }
+
+    .nc-comments-header h2 {
+        margin: 3px 0 0;
+        font-size: 20px;
+    }
+
+    .nc-comments-close {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 50%;
+        color: var(--ink, #30283b);
+        background: transparent;
+        font-size: 23px;
+        cursor: pointer;
+    }
+
+    .nc-comments-list {
+        flex: 1;
+        min-height: 150px;
+        max-height: 48vh;
+        overflow-y: auto;
+        padding: 16px 20px;
+    }
+
+    .nc-comments-status {
+        padding: 28px 12px;
+        color: var(--muted, #81788f);
+        text-align: center;
+        font-size: 13px;
+    }
+
+    .nc-comment {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--line, #e7e1ed);
+    }
+
+    .nc-comment:last-child {
+        border-bottom: 0;
+    }
+
+    .nc-comment-avatar {
+        display: grid;
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        border-radius: 50%;
+        color: #fff;
+        background: var(--plum, #8066a5);
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .nc-comment-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .nc-comment-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 5px;
+        font-size: 12px;
+    }
+
+    .nc-comment-meta a {
+        color: var(--ink, #30283b);
+        font-weight: 750;
+        text-decoration: none;
+    }
+
+    .nc-comment-meta a:hover {
+        text-decoration: underline;
+    }
+
+    .nc-comment-time,
+    .nc-comment-edited {
+        color: var(--muted, #81788f);
+        font-size: 11px;
+    }
+
+    .nc-comment-content {
+        margin: 0;
+        color: var(--ink, #30283b);
+        font-size: 13px;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    .nc-comment-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 8px;
+    }
+
+    .nc-comment-action {
+        padding: 0;
+        border: 0;
+        color: var(--muted, #81788f);
+        background: transparent;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .nc-comment-action:hover {
+        color: var(--plum, #8066a5);
+        text-decoration: underline;
+    }
+
+    .nc-comment-edit-area {
+        width: 100%;
+        min-height: 76px;
+        margin-top: 5px;
+        padding: 10px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 10px;
+        color: var(--ink, #30283b);
+        background: var(--paper, #faf9fc);
+        font: inherit;
+        font-size: 13px;
+        resize: vertical;
+    }
+
+    .nc-comment-edit-controls {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    .nc-comment-edit-controls button {
+        padding: 7px 12px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .nc-comments-composer {
+        padding: 15px 20px 18px;
+        border-top: 1px solid var(--line, #e7e1ed);
+        background: var(--card, #fff);
+    }
+
+    .nc-comments-composer textarea {
+        display: block;
+        width: 100%;
+        min-height: 82px;
+        padding: 12px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 12px;
+        color: var(--ink, #30283b);
+        background: var(--paper, #faf9fc);
+        font: inherit;
+        font-size: 13px;
+        resize: vertical;
+        box-sizing: border-box;
+    }
+
+    .nc-comments-composer textarea:focus,
+    .nc-comment-edit-area:focus {
+        outline: 2px solid var(--plum, #8066a5);
+        outline-offset: 1px;
+    }
+
+    .nc-comments-composer-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 10px;
+    }
+
+    .nc-comments-counter {
+        color: var(--muted, #81788f);
+        font-size: 11px;
+    }
+
+    .nc-comments-submit {
+        min-width: 110px;
+    }
+
+    .nc-comments-submit:disabled {
+        opacity: .55;
+        cursor: not-allowed;
+    }
+
+    .nc-comment-count {
+        margin-left: 3px;
+        font-size: 11px;
+        font-weight: 750;
+    }
+
+    @media (max-width: 520px) {
+        .nc-comments-dialog {
+            width: calc(100vw - 16px);
+            max-height: 90vh;
+            border-radius: 15px;
+        }
+
+        .nc-comments-shell {
+            max-height: 90vh;
+        }
+
+        .nc-comments-list {
+            max-height: 45vh;
+            padding: 12px 15px;
+        }
+
+        .nc-comments-header,
+        .nc-comments-composer {
+            padding-left: 15px;
+            padding-right: 15px;
+        }
+    }
+
+    /** End **/
+
+/* Save Post loading animation */
+.nc-save-post {
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease,
+        opacity 0.2s ease,
+        transform 0.2s ease;
+}
+
+.nc-save-post.is-saving {
+    opacity: 0.65;
+    transform: scale(0.97);
+    cursor: wait;
+    pointer-events: none;
+}
+
+.nc-save-post.is-saving .nc-save-icon {
+    display: inline-block;
+    animation: ncSaveSpin 1s linear infinite;
+}
+
+@keyframes ncSaveSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.nc-save-post:disabled {
+    cursor: wait;
+}
+
+</style> {% endblock %} {% block content %} <section class="card page-banner">
     <span class="eyebrow">Your corner of the internet</span>
     <h1>Good to see you, <span>{{ display_name }}</span>. </h1>
     <p>Share what you are making, ask for a second pair of eyes, or celebrate a tiny win. Every little thing counts.</p>
@@ -662,7 +1485,7 @@
             <span class="nc-story-plus">＋</span>
             <span class="nc-story-caption">Your day <span class="nc-story-label">Add a moment</span>
             </span>
-        </button> {% for moment in moments %} <button class="nc-story-tile nc-story-theme-{{ moment.background_theme or 'plum' }}" type="button" data-story-open data-story-author="{{ moment.display_name or moment.username }}" data-story-username="@{{ moment.username }}" data-story-content="{{ moment.content or '' }}" data-story-image="{{ url_for('static', filename=moment.image_path) if moment.image_path else '' }}" data-story-emoji="{{ moment.emoji or '✦' }}" data-story-theme="{{ moment.background_theme or 'plum' }}" data-story-time="{{ moment.created_at.strftime('%b %d · %I:%M %p') }}" aria-label="View moment by {{ moment.display_name or moment.username }}"> {% if moment.image_path %} <img class="nc-story-thumb" src="{{ url_for('static', filename=moment.image_path) }}" alt="" loading="lazy">{% endif %} <span class="nc-story-avatar">{{ (moment.display_name or moment.username)[:2]|upper }}</span> {% if not moment.image_path %} <span class="nc-story-art">{{ moment.emoji or '✦' }}</span>{% endif %} <span class="nc-story-caption">{{ moment.content or 'A little moment' }}
+        </button> {% for moment in moments %} <button class="nc-story-tile nc-story-theme-{{ moment.background_theme or 'plum' }}" type="button" data-story-open data-story-author="{{ moment.display_name or moment.username }}" data-story-username="@{{ moment.username }}" data-story-content="{{ moment.content or '' }}" data-story-image="{{ url_for('static', filename=moment.image_path) if moment.image_path else '' }}" data-story-emoji="{{ moment.emoji or '✦' }}" data-story-theme="{{ moment.background_theme or 'plum' }}" data-story-time="{{ moment.created_at| user_datetime }}" aria-label="View moment by {{ moment.display_name or moment.username }}"> {% if moment.image_path %} <img class="nc-story-thumb" src="{{ url_for('static', filename=moment.image_path) }}" alt="" loading="lazy">{% endif %} <span class="nc-story-avatar">{{ (moment.display_name or moment.username)[:2]|upper }}</span> {% if not moment.image_path %} <span class="nc-story-art">{{ moment.emoji or '✦' }}</span>{% endif %} <span class="nc-story-caption">{{ moment.content or 'A little moment' }}
                 <span class="nc-story-expiry">Expires in 24 hours</span>
             </span>
         </button> {% else %} <div class="muted" style="align-self:center;font-size:12px;padding:0 8px">No active moments yet. Add the first one!</div> {% endfor %}
@@ -730,13 +1553,26 @@
         </div>
     </div>
 </dialog>
-<form id="nodigo_circlesComposer" class="card composer" method="post" action="{{ url_for('nodigocircles_home_feed') }}" data-server-submit="true">
+<form id="nodigo_circlesComposer" class="card composer" method="post" enctype="multipart/form-data" action="{{ url_for('nodigocircles_home_feed') }}" data-server-submit="true">
     <input type="hidden" id="postType" name="post_type" value="update">
     <div class="composer-top">
-        <span class="avatar avatar-plum">{{ avatar_initials }}</span>
+        <a class="nc-feed-avatar-link" href="{{ url_for('nc_profile_details', username=profile_user.username) }}" aria-label="View {{ profile_user.display_name }}'s profile">
+            <span class="avatar avatar-plum">{{ avatar_initials }}</span>
+        </a>
         <div class="composer-main">
             <label class="eyebrow" for="postContent">START A LITTLE SOMETHING</label>
-            <textarea id="postContent" name="content" placeholder="What are you tinkering with today?" maxlength="1600" required></textarea>
+            <textarea id="postContent" name="content" placeholder="What are you tinkering with today?" maxlength="1600"></textarea>
+            <div class="nc-post-media-tools">
+                <label for="postMedia" class="nc-post-media-button">
+                    <span>📎</span> Add photo/video </label>
+                <span class="nc-post-media-limit"> One file · Maximum 50 MB </span>
+                <input type="file" id="postMedia" name="post_media" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm,image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" hidden>
+            </div>
+            <div id="ncPostMediaPreview" class="nc-post-media-preview" hidden>
+                <div id="ncPostMediaPreviewContent"></div>
+                <button type="button" id="ncRemovePostMedia" class="nc-remove-post-media" aria-label="Remove selected media"> ✕ Remove </button>
+            </div>
+            <p id="ncPostMediaMessage" class="nc-post-media-message" aria-live="polite"></p>
             <div class="composer-controls">
                 <div>
                     <div class="nc-type-options" role="group" aria-label="Choose a post type">
@@ -763,117 +1599,180 @@
         <button type="button" class="pill" data-filter-target="question">Questions</button>
     </div>
 </div>
-<div id="postFeed" class="column">
-    {% for post in posts %}
-    <article
-        class="card post"
-        data-filter-card="{{ post.post_type or 'update' }}"
-        data-post-id="{{ post.post_id if post.post_id is defined else post.id }}"
-        data-feed-kind="{{ post.feed_kind or 'post' }}">
-
-        {% if post.feed_kind == 'share' %}
-        <div class="nc-share-banner">
-            ↗ <span><strong><a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.username) }}">{{ post.display_name or post.username }}</a></strong> passed this post on</span>
-        </div>
-        {% endif %}
-
+<div id="postFeed" class="column"> {% for post in posts %} <article class="card post" data-filter-card="{{ post.post_type or 'update' }}" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}" data-feed-kind="{{ post.feed_kind or 'post' }}"> {% if post.feed_kind == 'share' %} <div class="nc-share-banner"> ↗ <span>
+                <strong>
+                    <a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.username) }}">
+                        {{ post.display_name or post.username }}
+                    </a>
+                </strong> passed this post on </span>
+        </div> {% endif %}
+        <!-- POST HEADER: AVATAR + AUTHOR INFORMATION -->
         <div class="post-header">
-            <a class="nc-profile-link nc-feed-avatar-link"
-               href="{{ url_for('nc_profile_details', username=post.username) }}"
-               aria-label="View {{ post.display_name or post.username }}'s profile"
-               title="View profile">
-                <span class="avatar avatar-plum">{{ (post.display_name or post.username)[:2]|upper }}</span>
+            <a class="nc-profile-link nc-feed-avatar-link" href="{{ url_for('nc_profile_details', username=post.username) }}" aria-label="View {{ post.display_name or post.username }}'s profile" title="View profile">
+                <span class="avatar avatar-plum">
+                    {{ (post.display_name or post.username)[0]|upper }}
+                </span>
             </a>
             <div class="post-person">
                 <div class="post-author-line">
-                    <a class="post-author nc-profile-link"
-                       href="{{ url_for('nc_profile_details', username=post.username) }}">{{ post.display_name or post.username }}</a>
-                    {% if post.feed_kind == 'share' %}
-                        <span class="post-context">shared a post</span>
-                        <span class="pill">REPOST</span>
-                    {% elif post.post_type == 'project' %}
-                        <span class="post-context">shared a project</span>
-                        <span class="pill">PROJECT DROP</span>
-                    {% elif post.post_type == 'question' %}
-                        <span class="post-context">asked the community</span>
-                        <span class="pill">OPEN QUESTION</span>
-                    {% else %}
-                        <span class="post-context">shared an update</span>
-                    {% endif %}
+                    <a class="post-author nc-profile-link" href="{{ url_for('nc_profile_details', username=post.username) }}">
+                        {{ post.display_name or post.username }}
+                    </a> {% if post.feed_kind == 'share' %} <span class="post-context">shared a post</span>
+                    <span class="pill">REPOST</span> {% elif post.post_type == 'project' %} <span class="post-context">shared a project</span>
+                    <span class="pill">PROJECT DROP</span> {% elif post.post_type == 'question' %} <span class="post-context">asked the community</span>
+                    <span class="pill">OPEN QUESTION</span> {% else %} <span class="post-context">shared an update</span> {% endif %}
                 </div>
                 <div class="post-time">
-                    <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.username) }}">@{{ post.username }}</a> · {{ post.created_at.strftime('%b %d, %Y at %I:%M %p') }}
+                    <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.username) }}"> @{{ post.username }}
+                    </a> · {{ post.created_at|user_datetime }} {% if post.edited_at %} <span class="post-edited-label">· Edited</span> {% endif %}
                 </div>
-            </div>
-            <button type="button" class="icon-button js-toast"
-                    data-toast="More post options are coming soon."
-                    aria-label="Post options">···</button>
+            </div> {% if post.feed_kind != 'share' and post.original_user_id == current_user_id %} <div class="nc-post-menu">
+                <button type="button" class="icon-button nc-post-menu-trigger" aria-label="Post options" aria-haspopup="true" aria-expanded="false" title="Post options">
+                    <span aria-hidden="true">···</span>
+                </button>
+                <div class="nc-post-menu-dropdown" hidden>
+                    <button type="button" class="nc-post-menu-item nc-edit-post-trigger" data-post-id="{{ post.post_id }}" data-content="{{ post.content|default('', true)|e }}" data-post-type="{{ post.post_type }}" data-edit-url="{{ url_for('nc_edit_post', post_id=post.post_id) }}">
+                        <span class="nc-post-menu-icon">✎</span>
+                        <span>Edit post</span>
+                    </button>
+                    <div class="nc-post-menu-divider"></div>
+                    <form method="POST" action="{{ url_for('nc_delete_post', post_id=post.post_id) }}" class="nc-delete-post-form">
+                        <button type="submit" class="nc-post-menu-item nc-post-delete-item">
+                            <span class="nc-post-menu-icon">⌫</span>
+                            <span>Delete post</span>
+                        </button>
+                    </form>
+                </div>
+            </div> {% endif %}
         </div>
-
-        {% if post.feed_kind == 'share' %}
-        <div class="nc-original-post">
+        <!-- ORIGINAL POST FOR SHARES --> {% if post.feed_kind == 'share' %} <div class="nc-original-post">
             <div class="nc-original-author-line">
-                <strong><a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.original_username) }}">{{ post.original_display_name or post.original_username }}</a></strong>
-                <small><a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.original_username) }}">@{{ post.original_username }}</a> · original post</small>
+                <strong>
+                    <a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.original_username) }}">
+                        {{ post.original_display_name or post.original_username }}
+                    </a>
+                </strong>
+                <small>
+                    <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.original_username) }}"> @{{ post.original_username }}
+                    </a> · original post </small>
             </div>
-            <div class="post-copy">{{ post.content }}</div>
-        </div>
-        {% else %}
-        <div class="post-copy">{{ post.content }}</div>
-        {% endif %}
-
+            <div class="post-copy">{{ post.content }}</div> {% if post.media_path and post.media_type %} <div class="nc-post-media"> {% if post.media_type == 'image' %} <a href="{{ url_for('static', filename=post.media_path) }}" target="_blank" rel="noopener noreferrer">
+                    <img src="{{ url_for('static', filename=post.media_path) }}" alt="Original post image" loading="lazy">
+                </a> {% elif post.media_type == 'video' %} <video controls playsinline preload="metadata">
+                    <source src="{{ url_for('static', filename=post.media_path) }}"> Your browser does not support video playback.
+                </video> {% endif %} </div> {% endif %}
+        </div> {% else %}
+        <!-- REGULAR POST CAPTION --> {% if post.content %} <div class="post-copy">{{ post.content }}</div> {% endif %}
+        <!-- REGULAR POST MEDIA --> {% if post.media_path and post.media_type %} <div class="nc-post-media"> {% if post.media_type == 'image' %} <a href="{{ url_for('static', filename=post.media_path) }}" target="_blank" rel="noopener noreferrer">
+                <img src="{{ url_for('static', filename=post.media_path) }}" alt="Post image" loading="lazy">
+            </a> {% elif post.media_type == 'video' %} <video controls playsinline preload="metadata">
+                <source src="{{ url_for('static', filename=post.media_path) }}"> Your browser does not support video playback.
+            </video> {% endif %} </div> {% endif %} {% endif %}
+        <!-- POST TAG -->
         <div class="tag-row">
             <span class="tag">{{ post.post_type|title }}</span>
         </div>
-
+        <!-- POST STATS -->
         <div class="post-stats">
-            <span>↗ <b>{{ post.share_count or 0 }}</b> shares</span>
+            <span>↗ <b>{{ post.share_count or 0 }}</b> shares </span>
         </div>
-
+        <!-- POST ACTIONS -->
         <div class="post-actions">
-            <button type="button" class="action js-toast"
-                    data-toast="Kudos functionality is not connected yet.">♡ <span>Kudos</span></button>
-            <button type="button" class="action js-toast"
-                    data-toast="Comments functionality is not connected yet.">▤ <span>Leave a note</span></button>
-
-            {% if post.feed_kind == 'share' and post.actor_user_id == current_user_id %}
-                <button type="button" class="action" disabled>✓ <span>You passed this on</span></button>
-            {% elif post.original_user_id == current_user_id %}
-                <button type="button" class="action" disabled>✓ <span>Your post</span></button>
-            {% elif post.shared_by_me %}
-                <button type="button" class="action" disabled>✓ <span>Already passed on</span></button>
-            {% else %}
-                <form class="nc-post-action-form" method="post"
-                      action="{{ url_for('nc_share_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
-                    <button type="submit" class="action">↗ <span>Pass it on</span></button>
-                </form>
-            {% endif %}
-
-            <button type="button" class="action js-toast"
-                    data-toast="Saved items will be connected in the next backend step.">⚑ <span>Save</span></button>
+            <button type="button" class="action js-toast" data-toast="Kudos functionality is not connected yet."> ♡ <span>Kudos</span>
+            </button>
+            <button type="button" class="action nc-open-comments" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}" aria-label="View or add comments"> ▤ <span>Leave a note</span>
+                <b class="nc-comment-count">{{ post.comment_count or 0 }}</b>
+            </button>
+            </button>
+            </button> {% if post.feed_kind == 'share' and post.actor_user_id == current_user_id %} <button type="button" class="action" disabled> ✓ <span>You passed this on</span>
+            </button> {% elif post.original_user_id == current_user_id %} <button type="button" class="action" disabled> ✓ <span>Your post</span>
+            </button> {% elif post.shared_by_me %} <button type="button" class="action" disabled> ✓ <span>Already passed on</span>
+            </button> {% else %} <form class="nc-post-action-form" method="post" action="{{ url_for('nc_share_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
+                <button type="submit" class="action"> ↗ <span>Pass it on</span>
+                </button>
+            </form> {% endif %} 
+                        <button
+                type="button"
+                class="action nc-save-post"
+                data-post-id="{{ post.post_id if post.post_id is defined else post.id }}"
+                data-saved="{{ 'true' if post.saved_by_me else 'false' }}"
+            >
+                <span class="nc-save-icon">
+                    {{ '⚑' if post.saved_by_me else '♧' }}
+                </span>
+                <span class="nc-save-label">
+                    {{ 'Saved' if post.saved_by_me else 'Save' }}
+                </span>
+            </button>
         </div>
-    </article>
-    {% else %}
-    <section class="card pad nc-feed-empty" id="emptyFeed" aria-live="polite">
+    </article> {% else %} <section class="card pad nc-feed-empty" id="emptyFeed" aria-live="polite">
         <div class="nc-feed-empty-icon" aria-hidden="true">✦</div>
         <span class="eyebrow">A FRESH LITTLE CORNER</span>
         <h2>No posts yet</h2>
-        <p>Your community feed is quiet for now. Share an update, show off a project, or ask a question to get the conversation started.</p>
-        <button type="button" class="btn btn-primary" id="emptyFeedCreatePost">Write the first post ↗</button>
-    </section>
-    {% endfor %}
-
+        <p> Your community feed is quiet for now. Share an update, show off a project, or ask a question to get the conversation started. </p>
+        <button type="button" class="btn btn-primary" id="emptyFeedCreatePost"> Write the first post ↗ </button>
+    </section> {% endfor %}
+    <!--Dialog Feature Date Added: Nov 15, 2026 -->
+    <dialog id="ncEditPostDialog" class="nc-edit-post-dialog">
+        <form id="ncEditPostForm" method="POST" action="">
+            <div class="nc-edit-post-header">
+                <div>
+                    <span class="eyebrow">YOUR COMMUNITY POST</span>
+                    <h2>Edit post</h2>
+                </div>
+                <button type="button" class="nc-edit-post-close" id="ncCloseEditPost" aria-label="Close edit dialog"> × </button>
+            </div>
+            <div class="nc-edit-post-body">
+                <label for="ncEditPostContent">Caption</label>
+                <textarea id="ncEditPostContent" name="content" maxlength="1600" rows="6" placeholder="What would you like to share?"></textarea>
+                <div class="nc-edit-post-counter">
+                    <span id="ncEditPostCharCount">0</span>/1600
+                </div>
+                <label for="ncEditPostType">Post category</label>
+                <select id="ncEditPostType" name="post_type">
+                    <option value="update">Update</option>
+                    <option value="project">Project</option>
+                    <option value="question">Question</option>
+                </select>
+                <p class="nc-edit-post-note"> Your existing photo or video attachment will remain unchanged. </p>
+            </div>
+            <div class="nc-edit-post-footer">
+                <button type="button" class="btn btn-secondary" id="ncCancelEditPost"> Cancel </button>
+                <button type="submit" class="btn btn-primary"> Save changes </button>
+            </div>
+        </form>
+    </dialog>
+    <!-- Nodigo Circles Comments Dialog -->
+    <dialog id="ncCommentsDialog" class="nc-comments-dialog">
+        <div class="nc-comments-shell">
+            <div class="nc-comments-header">
+                <div>
+                    <span class="eyebrow">COMMUNITY CONVERSATION</span>
+                    <h2>Comments</h2>
+                </div>
+                <button type="button" class="nc-comments-close" id="ncCloseComments" aria-label="Close comments"> &times; </button>
+            </div>
+            <div class="nc-comments-list" id="ncCommentsList" aria-live="polite">
+                <div class="nc-comments-status">Loading comments...</div>
+            </div>
+            <form class="nc-comments-composer" id="ncCommentForm">
+                <textarea id="ncCommentContent" name="content" maxlength="1000" placeholder="Write a comment..." required></textarea>
+                <div class="nc-comments-composer-footer">
+                    <span class="nc-comments-counter">
+                        <span id="ncCommentCharCount">0</span>/1000 </span>
+                    <button type="submit" class="btn btn-primary nc-comments-submit" id="ncCommentSubmit"> Comment </button>
+                </div>
+            </form>
+        </div>
+    </dialog>
     <section class="card pad nc-feed-empty" id="filteredFeedEmpty" hidden aria-live="polite">
         <div class="nc-feed-empty-icon" aria-hidden="true">⌕</div>
         <span class="eyebrow">NOTHING IN THIS FILTER</span>
-        <h2 id="filteredFeedEmptyTitle">No posts in this category yet</h2>
-        <p id="filteredFeedEmptyMessage">Try another category, or be the first to post here.</p>
-        <button type="button" class="btn btn-secondary" data-reset-filter>View all posts</button>
+        <h2 id="filteredFeedEmptyTitle"> No posts in this category yet </h2>
+        <p id="filteredFeedEmptyMessage"> Try another category, or be the first to post here. </p>
+        <button type="button" class="btn btn-secondary" data-reset-filter> View all posts </button>
     </section>
-</div>
-{% endblock %}
-
-{% block scripts %} <script>
+</div> {% endblock %} {% block scripts %} <script>
     (() => {
         // Actual post-type selection: updates submitted to Flask in hidden post_type field.
         const composer = document.getElementById('nodigo_circlesComposer');
@@ -914,10 +1813,12 @@
         });
         // Empty-feed CTA: take the member directly to the post composer.
         document.getElementById('emptyFeedCreatePost')?.addEventListener('click', () => {
-            composer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            composer?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            });
             window.setTimeout(() => postText?.focus(), 350);
         });
-
         // Create story form/dialog.
         const createDialog = document.getElementById('momentCreateDialog');
         const openCreate = () => createDialog?.showModal();
@@ -993,6 +1894,718 @@
             if (event.target === viewer) closeViewer();
         });
         viewer?.addEventListener('close', stopTimer);
+        //Media Composer feature | Date Added: Nov 15, 2026
+        (function() {
+            const composer = document.getElementById("nodigo_circlesComposer");
+            const postText = document.getElementById("postContent");
+            const mediaInput = document.getElementById("postMedia");
+            const preview = document.getElementById("ncPostMediaPreview");
+            const previewContent = document.getElementById("ncPostMediaPreviewContent");
+            const removeButton = document.getElementById("ncRemovePostMedia");
+            const message = document.getElementById("ncPostMediaMessage");
+            if (!composer || !postText || !mediaInput || !preview || !previewContent || !removeButton) {
+                return;
+            }
+            const MAX_MEDIA_SIZE = 50 * 1024 * 1024;
+            let currentObjectUrl = null;
+
+            function clearPreview() {
+                if (currentObjectUrl) {
+                    URL.revokeObjectURL(currentObjectUrl);
+                    currentObjectUrl = null;
+                }
+                previewContent.replaceChildren();
+                preview.hidden = true;
+            }
+
+            function removeSelectedMedia() {
+                mediaInput.value = "";
+                clearPreview();
+                if (message) {
+                    message.textContent = "Media attachment removed.";
+                }
+            }
+            mediaInput.addEventListener("change", function() {
+                clearPreview();
+                const file = mediaInput.files && mediaInput.files[0];
+                if (!file) {
+                    if (message) {
+                        message.textContent = "";
+                    }
+                    return;
+                }
+                if (file.size > MAX_MEDIA_SIZE) {
+                    mediaInput.value = "";
+                    if (message) {
+                        message.textContent = "The selected file exceeds the 50 MB limit.";
+                    }
+                    return;
+                }
+                const extension = file.name.split(".").pop().toLowerCase();
+                const imageExtensions = ["jpg", "jpeg", "png", "gif", "webp"];
+                const videoExtensions = ["mp4", "mov", "webm"];
+                const isImage = imageExtensions.includes(extension);
+                const isVideo = videoExtensions.includes(extension);
+                if (!isImage && !isVideo) {
+                    mediaInput.value = "";
+                    if (message) {
+                        message.textContent = "Please select a supported photo or video.";
+                    }
+                    return;
+                }
+                currentObjectUrl = URL.createObjectURL(file);
+                let mediaElement;
+                if (isImage) {
+                    mediaElement = document.createElement("img");
+                    mediaElement.alt = "Selected post image";
+                } else {
+                    mediaElement = document.createElement("video");
+                    mediaElement.controls = true;
+                    mediaElement.playsInline = true;
+                }
+                mediaElement.src = currentObjectUrl;
+                previewContent.appendChild(mediaElement);
+                preview.hidden = false;
+                if (message) {
+                    message.textContent = file.name + " · " + (file.size / (1024 * 1024)).toFixed(2) + " MB";
+                }
+            });
+            removeButton.addEventListener("click", removeSelectedMedia);
+            composer.addEventListener("submit", function(event) {
+                const hasText = postText.value.trim().length > 0;
+                const hasMedia = mediaInput.files && mediaInput.files.length > 0;
+                if (!hasText && !hasMedia) {
+                    event.preventDefault();
+                    postText.setCustomValidity("Write something or attach a photo/video before posting.");
+                    postText.reportValidity();
+                    postText.focus();
+                    return;
+                }
+                postText.setCustomValidity("");
+            });
+            postText.addEventListener("input", function() {
+                postText.setCustomValidity("");
+            });
+        })();
+        document.addEventListener("click", function(event) {
+            const trigger = event.target.closest(".nc-post-menu-trigger");
+            // Close menus when clicking outside.
+            document.querySelectorAll(".nc-post-menu-dropdown").forEach(menu => {
+                const container = menu.closest(".nc-post-menu");
+                const menuTrigger = container?.querySelector(".nc-post-menu-trigger");
+                if (!container?.contains(event.target)) {
+                    menu.hidden = true;
+                    menuTrigger?.setAttribute("aria-expanded", "false");
+                }
+            });
+            if (!trigger) return;
+            event.preventDefault();
+            const container = trigger.closest(".nc-post-menu");
+            const dropdown = container?.querySelector(".nc-post-menu-dropdown");
+            if (!dropdown) return;
+            const shouldOpen = dropdown.hidden;
+            // Close all other menus first.
+            document.querySelectorAll(".nc-post-menu-dropdown").forEach(menu => {
+                menu.hidden = true;
+                menu.closest(".nc-post-menu")?.querySelector(".nc-post-menu-trigger")?.setAttribute("aria-expanded", "false");
+            });
+            dropdown.hidden = !shouldOpen;
+            trigger.setAttribute("aria-expanded", String(shouldOpen));
+        });
+        const editDialog = document.getElementById("ncEditPostDialog");
+        const editForm = document.getElementById("ncEditPostForm");
+        const editContent = document.getElementById("ncEditPostContent");
+        const editType = document.getElementById("ncEditPostType");
+        const charCount = document.getElementById("ncEditPostCharCount");
+        const closeButton = document.getElementById("ncCloseEditPost");
+        const cancelButton = document.getElementById("ncCancelEditPost");
+
+        function updateCharacterCount() {
+            if (!editContent || !charCount) return;
+            charCount.textContent = editContent.value.length;
+        }
+        document.addEventListener("click", function(event) {
+            const editButton = event.target.closest(".nc-edit-post-trigger");
+            if (!editButton) return;
+            event.preventDefault();
+            const content = editButton.dataset.content || "";
+            const postType = editButton.dataset.postType || "update";
+            const editUrl = editButton.dataset.editUrl;
+            if (!editDialog || !editForm || !editContent || !editType) {
+                console.error("Nodigo edit post dialog is missing.");
+                return;
+            }
+            if (!editUrl) {
+                console.error("The edit post URL is missing.");
+                return;
+            }
+            // Close the dropdown.
+            const dropdown = editButton.closest(".nc-post-menu-dropdown");
+            const menu = editButton.closest(".nc-post-menu");
+            if (dropdown) dropdown.hidden = true;
+            menu?.querySelector(".nc-post-menu-trigger")?.setAttribute("aria-expanded", "false");
+            // Populate the dialog.
+            editForm.action = editUrl;
+            editContent.value = content;
+            editType.value = postType;
+            updateCharacterCount();
+            if (typeof editDialog.showModal === "function") {
+                editDialog.showModal();
+            } else {
+                console.error("Your browser does not support the edit dialog.");
+            }
+            setTimeout(() => editContent.focus(), 100);
+        });
+        editContent?.addEventListener("input", updateCharacterCount);
+
+        function closeEditDialog() {
+            if (editDialog?.open) {
+                editDialog.close();
+            }
+        }
+        closeButton?.addEventListener("click", closeEditDialog);
+        cancelButton?.addEventListener("click", closeEditDialog);
+        document.addEventListener("submit", function(event) {
+            const deleteForm = event.target.closest(".nc-delete-post-form");
+            if (!deleteForm) return;
+            const confirmed = window.confirm("Are you sure you want to delete this post?\n\n" + "This action cannot be undone. Any shares of this original post will also be removed.");
+            if (!confirmed) {
+                event.preventDefault();
+            }
+        });
+        // Initialize community feed filters.
+        (function initCommunityFeedFilters() {
+            const filterGroup = document.querySelector("[data-filter-group]");
+            const postFeed = document.getElementById("postFeed");
+            const filteredEmpty = document.getElementById("filteredFeedEmpty");
+            if (!filterGroup || !postFeed) return;
+            const filterButtons = [...filterGroup.querySelectorAll("[data-filter-target]")];
+            const filterMessages = {
+                all: {
+                    title: "No posts yet",
+                    message: "Your community feed is quiet for now. Share an update, show off a project, or ask a question."
+                },
+                update: {
+                    title: "No updates yet",
+                    message: "There are no updates in your community feed right now."
+                },
+                project: {
+                    title: "No projects yet",
+                    message: "No one has shared a project yet. Be the first to showcase your work."
+                },
+                question: {
+                    title: "No questions yet",
+                    message: "There are no community questions right now."
+                }
+            };
+
+            function applyFeedFilter(filter) {
+                const selectedFilter = filterMessages[filter] ? filter : "all";
+                const posts = [...postFeed.querySelectorAll("[data-filter-card]")];
+                let visibleCount = 0;
+                posts.forEach(post => {
+                    const postType = (post.dataset.filterCard || "update").trim().toLowerCase();
+                    const shouldShow = selectedFilter === "all" || postType === selectedFilter;
+                    post.hidden = !shouldShow;
+                    if (shouldShow) visibleCount++;
+                });
+                filterButtons.forEach(button => {
+                    const active = button.dataset.filterTarget === selectedFilter;
+                    button.classList.toggle("active", active);
+                    button.setAttribute("aria-pressed", String(active));
+                });
+                if (filteredEmpty) {
+                    filteredEmpty.hidden = visibleCount > 0;
+                    const message = filterMessages[selectedFilter];
+                    const title = document.getElementById("filteredFeedEmptyTitle");
+                    const description = document.getElementById("filteredFeedEmptyMessage");
+                    if (title) title.textContent = message.title;
+                    if (description) description.textContent = message.message;
+                }
+            }
+            filterGroup.addEventListener("click", event => {
+                const button = event.target.closest("[data-filter-target]");
+                if (!button || !filterGroup.contains(button)) return;
+                applyFeedFilter(button.dataset.filterTarget);
+            });
+            filteredEmpty?.querySelector("[data-reset-filter]")?.addEventListener("click", () => applyFeedFilter("all"));
+            applyFeedFilter("all");
+        })();
     })();
-</script> 
+</script>
+<script>
+    (() => {
+        "use strict";
+        const dialog = document.getElementById("ncCommentsDialog");
+        const commentsList = document.getElementById("ncCommentsList");
+        const commentForm = document.getElementById("ncCommentForm");
+        const commentInput = document.getElementById("ncCommentContent");
+        const commentCounter = document.getElementById("ncCommentCharCount");
+        const commentSubmit = document.getElementById("ncCommentSubmit");
+        const closeButton = document.getElementById("ncCloseComments");
+        if (!dialog || !commentsList || !commentForm || !commentInput || !commentSubmit) {
+            console.error("Nodigo Circles comments dialog is missing.");
+            return;
+        }
+        let activePostId = null;
+        let currentUserId = null;
+        let comments = [];
+        let isLoading = false;
+        const COMMENTS_MAX_LENGTH = 1000;
+
+        function showToast(message) {
+            if (typeof window.nodigo_circlesToast === "function") {
+                window.nodigo_circlesToast(message);
+            } else {
+                console.log(message);
+            }
+        }
+
+        function setStatus(message) {
+            commentsList.replaceChildren();
+            const status = document.createElement("div");
+            status.className = "nc-comments-status";
+            status.textContent = message;
+            commentsList.appendChild(status);
+        }
+
+        function getCommentUrl(postId) {
+            return `/nc/posts/${encodeURIComponent(postId)}/comments`;
+        }
+
+        function getCommentMutationUrl(commentId) {
+            return `/nc/comments/${encodeURIComponent(commentId)}`;
+        }
+        async function apiRequest(url, options = {}) {
+            const response = await fetch(url, {
+                credentials: "same-origin",
+                ...options,
+                headers: {
+                    ...(options.headers || {}),
+                },
+            });
+            let result = {};
+            try {
+                result = await response.json();
+            } catch (error) {
+                throw new Error("The server returned an invalid response.");
+            }
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Something went wrong. Please try again.");
+            }
+            return result;
+        }
+
+        function formatCommentDate(value) {
+            if (!value) return "";
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) {
+                return "";
+            }
+            return new Intl.DateTimeFormat("en-PH", {
+                timeZone: "Asia/Manila",
+                dateStyle: "medium",
+                timeStyle: "short",
+            }).format(date);
+        }
+
+        function getInitials(name) {
+            const words = String(name || "User").trim().split(/\s+/).filter(Boolean);
+            return words.slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase() || "U";
+        }
+
+        function updatePostCommentCount(postId, count) {
+            const postCard = document.querySelector(`.post[data-post-id="${CSS.escape(String(postId))}"]`);
+            if (!postCard) return;
+            const countElement = postCard.querySelector(".nc-comment-count");
+            if (countElement) {
+                countElement.textContent = String(count);
+            }
+        }
+
+        function createCommentElement(comment) {
+            const article = document.createElement("article");
+            article.className = "nc-comment";
+            article.dataset.commentId = String(comment.id);
+            const avatar = document.createElement("div");
+            avatar.className = "nc-comment-avatar";
+            avatar.textContent = getInitials(comment.display_name);
+            const main = document.createElement("div");
+            main.className = "nc-comment-main";
+            const meta = document.createElement("div");
+            meta.className = "nc-comment-meta";
+            const profileLink = document.createElement("a");
+            // The profile URL is generated by Flask.
+            profileLink.href = comment.profile_url || "#";
+            profileLink.textContent = comment.display_name || comment.username || "User";
+            const username = document.createElement("span");
+            username.className = "nc-comment-time";
+            username.textContent = `@${comment.username || "user"}`;
+            const time = document.createElement("span");
+            time.className = "nc-comment-time";
+            time.textContent = formatCommentDate(comment.created_at);
+            meta.append(profileLink, username, time);
+            if (comment.is_edited) {
+                const edited = document.createElement("span");
+                edited.className = "nc-comment-edited";
+                edited.textContent = "Edited";
+                meta.appendChild(edited);
+            }
+            const content = document.createElement("p");
+            content.className = "nc-comment-content";
+            content.textContent = comment.content || "";
+            main.append(meta, content);
+            const isOwner = currentUserId !== null && String(comment.user_id) === String(currentUserId);
+            if (isOwner) {
+                const actions = document.createElement("div");
+                actions.className = "nc-comment-actions";
+                const editButton = document.createElement("button");
+                editButton.type = "button";
+                editButton.className = "nc-comment-action";
+                editButton.dataset.action = "edit";
+                editButton.textContent = "Edit";
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.className = "nc-comment-action";
+                deleteButton.dataset.action = "delete";
+                deleteButton.textContent = "Delete";
+                actions.append(editButton, deleteButton);
+                main.appendChild(actions);
+            }
+            article.append(avatar, main);
+            return article;
+        }
+
+        function renderComments() {
+            commentsList.replaceChildren();
+            if (!comments.length) {
+                setStatus("No comments yet. Be the first to leave a note!");
+                return;
+            }
+            const fragment = document.createDocumentFragment();
+            comments.forEach(comment => {
+                fragment.appendChild(createCommentElement(comment));
+            });
+            commentsList.appendChild(fragment);
+        }
+        async function loadComments(postId) {
+            if (isLoading) return;
+            isLoading = true;
+            setStatus("Loading comments...");
+            try {
+                const result = await apiRequest(getCommentUrl(postId));
+                comments = Array.isArray(result.comments) ? result.comments : [];
+                currentUserId = result.current_user_id ?? null;
+                renderComments();
+                updatePostCommentCount(postId, result.count ?? comments.length);
+            } catch (error) {
+                setStatus(error.message);
+            } finally {
+                isLoading = false;
+            }
+        }
+        async function openComments(postId) {
+            if (!postId) return;
+            activePostId = String(postId);
+            comments = [];
+            currentUserId = null;
+            commentInput.value = "";
+            commentCounter.textContent = "0";
+            setStatus("Loading comments...");
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+            await loadComments(activePostId);
+        }
+
+        function closeComments() {
+            if (dialog.open) {
+                dialog.close();
+            }
+            activePostId = null;
+        }
+        document.addEventListener("click", event => {
+            const trigger = event.target.closest(".nc-open-comments");
+            if (!trigger) return;
+            event.preventDefault();
+            openComments(trigger.dataset.postId);
+        });
+        closeButton?.addEventListener("click", closeComments);
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog) {
+                closeComments();
+            }
+        });
+        commentInput.addEventListener("input", () => {
+            commentCounter.textContent = String(commentInput.value.length);
+        });
+        commentForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (!activePostId) return;
+            const content = commentInput.value.trim();
+            if (!content) {
+                showToast("Please write a comment first.");
+                commentInput.focus();
+                return;
+            }
+            if (content.length > COMMENTS_MAX_LENGTH) {
+                showToast("Comments cannot exceed 1,000 characters.");
+                return;
+            }
+            commentSubmit.disabled = true;
+            commentSubmit.textContent = "Posting...";
+            try {
+                const result = await apiRequest(getCommentUrl(activePostId), {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        content
+                    }),
+                });
+                if (result.comment) {
+                    comments.push(result.comment);
+                    renderComments();
+                } else {
+                    await loadComments(activePostId);
+                }
+                updatePostCommentCount(activePostId, comments.length);
+                commentInput.value = "";
+                commentCounter.textContent = "0";
+                showToast("Your comment was added.");
+                commentsList.scrollTop = commentsList.scrollHeight;
+            } catch (error) {
+                showToast(error.message);
+            } finally {
+                commentSubmit.disabled = false;
+                commentSubmit.textContent = "Comment";
+            }
+        });
+        commentsList.addEventListener("click", async event => {
+            const actionButton = event.target.closest("[data-action]");
+            if (!actionButton) return;
+            const commentElement = actionButton.closest("[data-comment-id]");
+            if (!commentElement) return;
+            const commentId = commentElement.dataset.commentId;
+            const action = actionButton.dataset.action;
+            const comment = comments.find(item => String(item.id) === String(commentId));
+            if (!comment) return;
+            if (action === "delete") {
+                const confirmed = window.confirm("Are you sure you want to delete this comment?\n\nThis action cannot be undone.");
+                if (!confirmed) return;
+                actionButton.disabled = true;
+                try {
+                    await apiRequest(getCommentMutationUrl(commentId), {
+                        method: "DELETE",
+                    });
+                    comments = comments.filter(item => String(item.id) !== String(commentId));
+                    renderComments();
+                    updatePostCommentCount(activePostId, comments.length);
+                    showToast("Your comment was deleted.");
+                } catch (error) {
+                    showToast(error.message);
+                    actionButton.disabled = false;
+                }
+                return;
+            }
+            if (action === "edit") {
+                if (commentElement.querySelector(".nc-comment-edit-area")) {
+                    return;
+                }
+                const contentElement = commentElement.querySelector(".nc-comment-content");
+                if (!contentElement) return;
+                const editArea = document.createElement("textarea");
+                editArea.className = "nc-comment-edit-area";
+                editArea.maxLength = COMMENTS_MAX_LENGTH;
+                editArea.value = comment.content;
+                const controls = document.createElement("div");
+                controls.className = "nc-comment-edit-controls";
+                const saveButton = document.createElement("button");
+                saveButton.type = "button";
+                saveButton.textContent = "Save changes";
+                saveButton.className = "btn btn-primary";
+                const cancelButton = document.createElement("button");
+                cancelButton.type = "button";
+                cancelButton.textContent = "Cancel";
+                cancelButton.className = "btn btn-secondary";
+                controls.append(saveButton, cancelButton);
+                contentElement.hidden = true;
+                contentElement.after(editArea, controls);
+                editArea.focus();
+                cancelButton.addEventListener("click", () => {
+                    editArea.remove();
+                    controls.remove();
+                    contentElement.hidden = false;
+                });
+                saveButton.addEventListener("click", async () => {
+                    const updatedContent = editArea.value.trim();
+                    if (!updatedContent) {
+                        showToast("A comment cannot be empty.");
+                        editArea.focus();
+                        return;
+                    }
+                    if (updatedContent.length > COMMENTS_MAX_LENGTH) {
+                        showToast("Comments cannot exceed 1,000 characters.");
+                        return;
+                    }
+                    saveButton.disabled = true;
+                    saveButton.textContent = "Saving...";
+                    try {
+                        const result = await apiRequest(getCommentMutationUrl(commentId), {
+                            method: "PATCH",
+                            headers: {
+                                "Content-Type": "application/json",
+                            },
+                            body: JSON.stringify({
+                                content: updatedContent,
+                            }),
+                        });
+                        const index = comments.findIndex(item => String(item.id) === String(commentId));
+                        if (index !== -1 && result.comment) {
+                            comments[index] = result.comment;
+                        }
+                        renderComments();
+                        showToast("Your comment was updated.");
+                    } catch (error) {
+                        showToast(error.message);
+                        saveButton.disabled = false;
+                        saveButton.textContent = "Save changes";
+                    }
+                });
+            }
+        });
+    })();
+</script>
+<script>
+    (() => {
+        const POLL_INTERVAL = 5000;
+        let polling = false;
+        async function refreshCommentCounts() {
+            if (polling || document.hidden) return;
+            const buttons = Array.from(document.querySelectorAll(".nc-open-comments[data-post-id]"));
+            if (!buttons.length) return;
+            const postIds = [...new Set(buttons.map(button => button.dataset.postId).filter(Boolean))];
+            if (!postIds.length) return;
+            polling = true;
+            try {
+                const response = await fetch(`/nc/comments/counts?post_ids=${encodeURIComponent(postIds.join(","))}`, {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store"
+                });
+                if (!response.ok) return;
+                const data = await response.json();
+                const counts = data.counts || {};
+                buttons.forEach(button => {
+                    const postId = button.dataset.postId;
+                    const countElement = button.querySelector(".nc-comment-count");
+                    if (countElement && Object.prototype.hasOwnProperty.call(counts, postId)) {
+                        countElement.textContent = counts[postId];
+                    }
+                });
+            } catch (error) {
+                console.error("Comment count synchronization failed:", error);
+            } finally {
+                polling = false;
+            }
+        }
+        // Initial synchronization.
+        refreshCommentCounts();
+        // Keep counts updated while the page remains open.
+        setInterval(refreshCommentCounts, POLL_INTERVAL);
+        // Refresh immediately when the user returns to the tab.
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) {
+                refreshCommentCounts();
+            }
+        });
+    })();
+</script>
+<script>
+document.addEventListener("click", async (event) => {
+    if (!(event.target instanceof Element)) return;
+
+    const button = event.target.closest(".nc-save-post");
+    if (!button || button.disabled) return;
+
+    event.preventDefault();
+
+    const postId = button.dataset.postId;
+    if (!postId) return;
+
+    const isSaved = button.dataset.saved === "true";
+    const label = button.querySelector(".nc-save-label");
+    const icon = button.querySelector(".nc-save-icon");
+
+    const originalLabel = label?.textContent.trim() || "Save";
+
+    button.disabled = true;
+    button.classList.add("is-saving");
+
+    if (label) {
+        label.textContent = isSaved ? "Removing..." : "Saving...";
+    }
+    if (icon) {
+            icon.textContent = "⏳";
+        }
+    try {
+        const response = await fetch(
+            `/nc/posts/${encodeURIComponent(postId)}/save`,
+            {
+                method: isSaved ? "DELETE" : "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Accept": "application/json"
+                }
+            }
+        );
+
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "Unable to update saved post."
+            );
+        }
+
+        const saved = result.saved === true;
+
+        button.dataset.saved = String(saved);
+
+        if (label) {
+            label.textContent = saved ? "Saved" : "Save";
+        }
+
+        if (icon) {
+            icon.textContent = saved ? "⚑" : "♧";
+        }
+
+        if (typeof window.nodigo_circlesToast === "function") {
+            window.nodigo_circlesToast(
+                saved
+                    ? "Post added to your saved items."
+                    : "Post removed from your saved items."
+            );
+        }
+
+    } catch (error) {
+        console.error("Save post error:", error);
+
+        if (label) {
+            label.textContent = originalLabel;
+        }
+
+        if (typeof window.nodigo_circlesToast === "function") {
+            window.nodigo_circlesToast(error.message);
+        } else {
+            alert(error.message);
+        }
+
+    } finally {
+        button.disabled = false;
+        button.classList.remove("is-saving");
+    }
+});
+</script>
 {% endblock %}

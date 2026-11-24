@@ -3,23 +3,75 @@ import os
 import psycopg2
 import psycopg2.extras
 import sys
-import netifaces
+
+# import netifaces
 import re
 import uuid
 from flask import jsonify
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
-from flask_socketio import SocketIO, join_room as nc_dm_join_room,  rooms as nc_dm_socket_rooms
+from flask_socketio import (
+    SocketIO,
+    join_room as nc_dm_join_room,
+    rooms as nc_dm_socket_rooms,
+)
 from flask import Flask, request, render_template, redirect, url_for, session, g, flash
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from psycopg2.extras import RealDictCursor
+from datetime import timedelta
 
 # Load environment variables from .env
 load_dotenv()
 
-#Functions DataType
+# Functions constants
 NC_MOMENT_MAX_BYTES = 5 * 1024 * 1024
 NC_MOMENT_ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 NC_MOMENT_THEMES = {"plum", "mint", "coral", "blue", "gold"}
 NC_MOMENT_EMOJIS = {"✦", "🌱", "☕", "🎨", "💜", "🚀"}
+
+# Date Added: Nov 15, 2026
+NC_MOMENT_MAX_BYTES = 5 * 1024 * 1024
+NC_MOMENT_ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+# Nodigo Circles regular post media settings | Date Added: Nov 15, 2026
+NC_POST_MEDIA_MAX_BYTES = 50 * 1024 * 1024  # 50 MB
+
+NC_POST_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+
+NC_POST_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm"}
+
+NC_POST_MEDIA_EXTENSIONS = NC_POST_IMAGE_EXTENSIONS | NC_POST_VIDEO_EXTENSIONS
+
+# Date Added: Nov 16, 2026
+NC_POST_COMMENT_MAX_LENGTH = 1000
+
+# Language Feature Constant | Date  Added: Nov 16, 2026
+
+# timezone depends on user log in (Date Added: Nov 12, 2026)
+NC_SETTINGS_DEFAULTS = {
+    "profile_private": False,
+    "notify_new_posts": True,
+    "notify_post_shares": True,
+    "notify_messages": True,
+    "theme": "light",
+    "timezone": "Asia/Manila",
+}
+
+NC_ALLOWED_TIMEZONES = {
+    "Asia/Manila",
+    "Asia/Singapore",
+    "Asia/Tokyo",
+    "Asia/Dubai",
+    "Europe/London",
+    "Europe/Paris",
+    "America/Los_Angeles",
+    "America/Denver",
+    "America/Chicago",
+    "America/New_York",
+    "UTC",
+}
+
+
+# MANILA_TZ = ZoneInfo("Asia/Manila")
 
 # Get database credentials from .env
 DB_HOST = os.getenv("DB_HOST")
@@ -52,7 +104,6 @@ def query_one(sql, params=()):
     return row
 
 
-
 # Locate files in development or a packaged executable
 def resource_path(relative_path):
     try:
@@ -70,14 +121,313 @@ app = Flask(
     static_folder=resource_path("static"),
 )
 
-# Enable real-time communication using SocketIO
-socketio = SocketIO(
-    app,
-    cors_allowed_origins="*"
-)
+# Keep users signed in for 30 days when they select "Keep me signed in".
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
-#secret key for login for unique login
+
+# Enable real-time communication using SocketIO
+socketio = SocketIO(app, cors_allowed_origins="*")
+
+# secret key for login for unique login
 app.secret_key = os.getenv("SECRET_KEY") or os.urandom(24)
+
+
+# Timezone information Date Added: (November 5, 2026)
+# Nodigo Circles timezone configuration
+
+# Replace timezone with dynamic timezone (Date Added: Nov 12, 2026)
+def user_datetime(value, date_format="%b %d, %Y at %I:%M %p"):
+    """
+    Convert a database timestamp to the logged-in user's timezone.
+    """
+    if value is None:
+        return ""
+
+    if value.tzinfo is None:
+        # Preserve existing behavior for naive timestamps.
+        return value.strftime(date_format)
+
+    timezone_name = getattr(g, "nc_user_timezone", "Asia/Manila")
+
+    try:
+        user_timezone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        user_timezone = ZoneInfo("Asia/Manila")
+
+    return value.astimezone(user_timezone).strftime(date_format)
+
+
+app.add_template_filter(user_datetime, "user_datetime")
+
+
+# Load user's save timezone per request (Date Added: Nov 12, 2026)
+@app.before_request
+@app.before_request
+def load_nc_user_timezone():
+    g.nc_user_timezone = "Asia/Manila"
+
+    user_id = session.get("user_id")
+
+    if not user_id:
+        return
+
+    conn = get_db()
+
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(
+                """
+                SELECT timezone
+                FROM public.nc_user_settings
+                WHERE user_id = %s
+                """,
+                (user_id,),
+            )
+
+            settings = cursor.fetchone()
+
+            if settings:
+                timezone = settings.get("timezone")
+
+                if timezone:
+                    g.nc_user_timezone = timezone
+
+    except Exception as e:
+        app.logger.warning(
+            "Unable to load user timezone: %s",
+            e,
+        )
+
+
+# Feature Settings (Date Added: Nov 12, 2026)
+
+
+def _nc_get_user_settings(cur, user_id):
+    cur.execute(
+        """
+        SELECT profile_private, notify_new_posts, notify_post_shares,
+        notify_messages, theme, timezone
+        FROM public.nc_user_settings
+        WHERE user_id = %s
+        """,
+        (user_id,),
+    )
+    row = cur.fetchone()
+    if not row:
+        return dict(NC_SETTINGS_DEFAULTS)
+    result = dict(NC_SETTINGS_DEFAULTS)
+    result.update(dict(row))
+    return result
+
+
+@app.route("/nc/settings", methods=["GET", "POST"])
+def nc_settings_page():
+    user_id = session.get("user_id")
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    db = get_db()
+    cur = db.cursor()
+    try:
+        if request.method == "POST":
+            action = (request.form.get("action") or "preferences").strip()
+
+            if action == "account":
+                display_name = (request.form.get("display_name") or "").strip()
+                username = (request.form.get("username") or "").strip()
+
+                new_password = request.form.get("new_password") or ""
+                current_password = request.form.get("current_password") or ""
+                confirm_password = request.form.get("confirm_password") or ""
+
+                # Retrieve the existing password hash.
+                cur.execute(
+                    """
+                    SELECT password_hash
+                    FROM public.users
+                    WHERE id = %s
+                    """,
+                    (user_id,),
+                )
+
+                user_record = cur.fetchone()
+
+                if not user_record:
+                    flash("Account not found.", "error")
+                    return redirect(url_for("nc_settings_page"))
+
+                password_hash = user_record["password_hash"]
+
+                # Validate password only when a new password was supplied.
+                if new_password:
+                    if not current_password or not check_password_hash(
+                        password_hash, current_password
+                    ):
+                        flash(
+                            "Enter your current password correctly to change it.",
+                            "error",
+                        )
+                        return redirect(url_for("nc_settings_page"))
+
+                    if len(new_password) < 8 or len(new_password) > 128:
+                        flash("New password must be 8–128 characters.", "error")
+                        return redirect(url_for("nc_settings_page"))
+
+                    if new_password != confirm_password:
+                        flash("New password and confirmation do not match.", "error")
+                        return redirect(url_for("nc_settings_page"))
+
+                    # Generate a fresh password hash.
+                    password_hash = generate_password_hash(new_password)
+
+                # Update account information.
+                cur.execute(
+                    """
+                    UPDATE public.users
+                    SET
+                        display_name = %s,
+                        username = %s,
+                        password_hash = %s
+                    WHERE id = %s
+                    """,
+                    (
+                        display_name,
+                        username,
+                        password_hash,
+                        user_id,
+                    ),
+                )
+
+                if cur.rowcount != 1:
+                    db.rollback()
+                    flash("Unable to update your account.", "error")
+                    return redirect(url_for("nc_settings_page"))
+
+                db.commit()
+
+                session["display_name"] = display_name
+                session["username"] = username
+
+                flash("Your account details have been updated.", "success")
+                return redirect(url_for("nc_settings_page"))
+
+            # Preferences form
+            profile_private = request.form.get("profile_private") == "on"
+            notify_new_posts = request.form.get("notify_new_posts") == "on"
+            notify_post_shares = request.form.get("notify_post_shares") == "on"
+            notify_messages = request.form.get("notify_messages") == "on"
+            theme = (request.form.get("theme") or "light").strip()
+            timezone = (request.form.get("timezone") or "Asia/Manila").strip()
+
+            if theme not in {"light", "dark", "system"}:
+                flash("Choose a valid appearance theme.", "error")
+                return redirect(url_for("nc_settings_page"))
+            if timezone not in NC_ALLOWED_TIMEZONES:
+                flash("Choose a supported timezone.", "error")
+                return redirect(url_for("nc_settings_page"))
+
+            cur.execute(
+                """
+                INSERT INTO public.nc_user_settings (
+                    user_id, profile_private, notify_new_posts,
+                    notify_post_shares, notify_messages, theme,
+                    timezone, updated_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    profile_private = EXCLUDED.profile_private,
+                    notify_new_posts = EXCLUDED.notify_new_posts,
+                    notify_post_shares = EXCLUDED.notify_post_shares,
+                    notify_messages = EXCLUDED.notify_messages,
+                    theme = EXCLUDED.theme,
+                    timezone = EXCLUDED.timezone,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    user_id,
+                    profile_private,
+                    notify_new_posts,
+                    notify_post_shares,
+                    notify_messages,
+                    theme,
+                    timezone,
+                ),
+            )
+            db.commit()
+            flash("Your Nodigo Circles preferences have been saved.", "success")
+            return redirect(url_for("nc_settings_page"))
+
+        cur.execute(
+            """
+            SELECT id, display_name, username
+            FROM public.users
+            WHERE id = %s
+            """,
+            (user_id,),
+        )
+        account = cur.fetchone()
+        if account is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        settings = _nc_get_user_settings(cur, user_id)
+        return render_template(
+            "nc/settings.html",
+            account=account,
+            settings=settings,
+            active_page="settings",
+        )
+    except Exception:
+        db.rollback()
+        app.logger.exception("Failed to load or save Nodigo Circles settings")
+        flash(
+            "We couldn't save or load your settings. Please check the Flask log.",
+            "error",
+        )
+        return redirect(url_for("nodigocircles_home_feed"))
+    finally:
+        cur.close()
+
+
+@app.context_processor
+def inject_nc_saved_theme():
+    """Expose the signed-in user's saved theme to every template."""
+
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return {"nc_saved_theme": "light"}
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        cur.execute(
+            """
+            SELECT theme
+            FROM public.nc_user_settings
+            WHERE user_id = %s
+            """,
+            (user_id,),
+        )
+
+        row = cur.fetchone()
+
+        saved_theme = (
+            row["theme"]
+            if row and row.get("theme") in {"light", "dark", "system"}
+            else "light"
+        )
+
+        return {"nc_saved_theme": saved_theme}
+
+    except Exception:
+        db.rollback()
+        app.logger.exception("Could not load Nodigo Circles theme preference")
+        return {"nc_saved_theme": "light"}
+
+    finally:
+        cur.close()
 
 
 # Handle user login and authentication
@@ -88,11 +438,13 @@ def login():
         # Read and validate the submitted credentials
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        remember_me = request.form.get("remember_me") == "on"
 
         if not username or not password:
             return render_template(
                 "nc/login.html",
                 error="Enter your username and password.",
+                entered_username=username,
             )
 
         # Find the user and verify the password hash
@@ -102,31 +454,42 @@ def login():
         )
 
         if user and check_password_hash(user["password_hash"], password):
+
             # Store user details in the session
             session["user_id"] = user["id"]
             session["username"] = user["username"]
-            session["display_name"] = (user.get("display_name") or user["username"])
+            session["display_name"] = user.get("display_name") or user["username"]
+
             # Save the account creation date in a readable format
             created_at = user["created_at"]
+
             session["created_at"] = (
                 created_at.strftime("%Y-%m-%d %H:%M:%S") if created_at else ""
             )
 
+            # Enable or disable persistent login
+            session.permanent = remember_me
+
             # Redirect to the main page after successful login
-            #return redirect(url_for("nc_home"))
             return redirect(url_for("nodigocircles_home_feed"))
 
         # Show an error if the credentials are incorrect
         return render_template(
             "nc/login.html",
             error="Invalid username or password.",
+            entered_username=username,
         )
 
     # Display the login page
-    return render_template("nc/login.html")
-#End of Login Function
+    return render_template(
+        "nc/login.html",
+        entered_username="",
+    )
 
-#Logout 
+
+# End of Login Function
+
+# Logout
 @app.route("/logout", methods=["GET", "POST"])
 def logout():
     # Log the user ID before clearing the session.
@@ -140,17 +503,17 @@ def logout():
     response = redirect(url_for("login"))
 
     # Prevent the browser from reusing cached authenticated pages.
-    response.headers["Cache-Control"] = (
-        "no-store, no-cache, must-revalidate, max-age=0"
-    )
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
 
     app.logger.info("Logout completed for user_id=%r", user_id)
     return response
-#End of Logout
 
-#Register Social
+
+# End of Logout
+
+# Register Social
 @app.route("/register", methods=["GET", "POST"])
 def register():
     template = "nc/register.html"
@@ -163,15 +526,15 @@ def register():
     confirm_password = request.form.get("confirm_password")
     user_type = "user"
     # Read and normalize the username from the registration form.
-    #username = request.form.get("username", "").strip().lower()
-    
+    # username = request.form.get("username", "").strip().lower()
+
     # Temporary debugging: inspect the actual value received.
     app.logger.warning(
         "Registration username received: %r (length=%d)",
         username,
         len(username),
     )
-    
+
     # Validate display name: 1–60 characters, no whitespace allowed.
     display_name = request.form.get("display_name", "")
 
@@ -184,8 +547,8 @@ def register():
             ),
             display_name=display_name,
             username=request.form.get("username", ""),
-        )   
-    
+        )
+
     # Allow 3–30 characters: lowercase letters, numbers, underscores,
     # dots, and hyphens.
     username_pattern = r"[a-z0-9_.-]{3,30}"
@@ -200,7 +563,7 @@ def register():
             username=username,
             display_name=display_name,
         )
-    
+
     # Validate the password.
     if len(password) < 8:
         return render_template(
@@ -312,10 +675,12 @@ def register():
 
     finally:
         cur.close()
-#End of Register
 
-#Patch for Online and Offline Feature version 0.1 (October 28, 2026)
-@app.post("/nodigo-circles/presence/heartbeat")
+
+# End of Register
+
+# Patch for Online and Offline Feature version 0.1 (October 28, 2026)
+@app.post("/nc/presence/heartbeat")
 def nc_presence_heartbeat():
     """Refresh the signed-in user's online heartbeat."""
     user_id = session.get("user_id")
@@ -380,9 +745,11 @@ def inject_nc_presence_status():
             cur.close()
 
     return {"nc_is_online": is_online}
-#End of Patch for Online and Offline Feature version 0.1 (October 28, 2026)
 
-#Counting dynamically feature of friend//projects/posts  version 0.1 (October 28, 2026)
+
+# End of Patch for Online and Offline Feature version 0.1 (October 28, 2026)
+
+# Counting dynamically feature of friend//projects/posts  version 0.1 (October 28, 2026)
 @app.context_processor
 def inject_nc_profile_card_data():
     """Load persisted introduction and dynamic friend/project/post counts."""
@@ -392,6 +759,7 @@ def inject_nc_profile_card_data():
         "nc_friend_count": 0,
         "nc_project_count": 0,
         "nc_post_count": 0,
+        "nc_repost_count": 0,
     }
     if user_id is None:
         return defaults
@@ -403,11 +771,17 @@ def inject_nc_profile_card_data():
             """
             SELECT
                 COALESCE(u.introduction, '') AS nc_introduction,
-                (
-                    SELECT COUNT(*)::integer
-                    FROM public.nc_posts p
-                    WHERE p.user_id = u.id
-                ) AS nc_post_count,
+                    (
+                        SELECT COUNT(*)::integer
+                        FROM public.nc_posts p
+                        WHERE p.user_id = u.id
+                    ) AS nc_post_count,
+
+                    (
+                        SELECT COUNT(*)::integer
+                        FROM public.nc_post_shares s
+                        WHERE s.user_id = u.id
+                    ) AS nc_repost_count,
                 (
                     SELECT COUNT(*)::integer
                     FROM public.nc_projects p
@@ -439,6 +813,7 @@ def inject_nc_profile_card_data():
                 "nc_friend_count": row.get("nc_friend_count") or 0,
                 "nc_project_count": row.get("nc_project_count") or 0,
                 "nc_post_count": row.get("nc_post_count") or 0,
+                "nc_repost_count": row.get("nc_repost_count") or 0,
             }
         return defaults
     except Exception:
@@ -450,7 +825,42 @@ def inject_nc_profile_card_data():
         cur.close()
 
 
-@app.post("/nodigo-circles/profile/introduction")
+# fixing the repost count profile (Date Added: Nov 12, 2026)
+
+
+def get_nc_profile_repost_count(profile_user_id):
+    """Get the repost count for the profile owner being viewed."""
+
+    if profile_user_id is None:
+        return 0
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        cur.execute(
+            """
+            SELECT COUNT(*)::integer AS nc_repost_count
+            FROM public.nc_post_shares
+            WHERE user_id = %s
+            """,
+            (profile_user_id,),
+        )
+
+        row = cur.fetchone()
+
+        return row.get("nc_repost_count", 0) if row else 0
+
+    except Exception:
+        db.rollback()
+        app.logger.exception("Failed to load profile owner's repost count")
+        return 0
+
+    finally:
+        cur.close()
+
+
+@app.post("/nc/profile/introduction")
 def nc_update_introduction():
     """Save the logged-in user's profile introduction to public.users."""
     user_id = session.get("user_id")
@@ -500,33 +910,49 @@ def nc_update_introduction():
 # - nc_friend_count counts accepted friendships from public.nc_friendships. Pending
 #   requests are intentionally not counted. If you already have friend-request logic,
 #   adapt that query to its existing table/status values instead of duplicating it.
-#End of Counting dynamically feature of friend//projects/posts  version 0.1 (October 28, 2026)
+# End of Counting dynamically feature of friend//projects/posts  version 0.1 (October 28, 2026)
 
-#profile Details Version 0.1 (October 28, 2026)
-@app.route("/nodigo-circles/profile", defaults={"username": None}, methods=["GET"])
-@app.route("/nodigo-circles/profile/<string:username>", methods=["GET"])
+# profile Details Version 0.1 (October 28, 2026)
+
+@app.route("/nc/profile", defaults={"username": None}, methods=["GET"])
+@app.route("/nc/profile/<string:username>", methods=["GET"])
 def nc_profile_details(username):
     """Show a member profile and their authored community posts."""
+
     viewer_id = session.get("user_id")
+
     if viewer_id is None:
         return redirect(url_for("login"))
 
+    viewer_id = int(viewer_id)
+
     db = get_db()
     cur = db.cursor()
+
     try:
-        # Resolve the current user's username when the base nav points to /profile.
+        # --------------------------------------------------
+        # 1. Resolve the profile username
+        # --------------------------------------------------
         if not username:
             cur.execute(
-                "SELECT username FROM public.users WHERE id = %s",
+                """
+                SELECT username
+                FROM public.users
+                WHERE id = %s
+                """,
                 (viewer_id,),
             )
             viewer = cur.fetchone()
+
             if viewer is None:
                 session.clear()
                 return redirect(url_for("login"))
+
             username = viewer["username"]
 
-        # Load profile identity first. Parameterized SQL keeps usernames safe.
+        # --------------------------------------------------
+        # 2. Load profile identity
+        # --------------------------------------------------
         cur.execute(
             """
             SELECT id, username, display_name
@@ -536,34 +962,156 @@ def nc_profile_details(username):
             (username,),
         )
         profile_user = cur.fetchone()
-        if profile_user is None:
-            return render_template(
-                "nc/profile_details.html",
-                profile_user={
-                    "display_name": "Member not found",
-                    "username": username,
-                    "introduction": "",
-                },
-                profile_initials="?",
-                profile_is_online=False,
-                is_own_profile=False,
-                profile_friend_count=0,
-                profile_project_count=0,
-                profile_post_count=0,
-                profile_projects=[],
-                profile_posts=[],
-                active_page="profile",
-            ), 404
 
-        profile_id = profile_user["id"]
+        if profile_user is None:
+            return (
+                render_template(
+                    "nc/profile_details.html",
+                    profile_user={
+                        "display_name": "Member not found",
+                        "username": username,
+                        "introduction": "",
+                    },
+                    profile_initials="?",
+                    profile_is_online=False,
+                    is_own_profile=False,
+                    profile_friend_count=0,
+                    profile_project_count=0,
+                    profile_post_count=0,
+                    profile_projects=[],
+                    profile_posts=[],
+                    active_page="profile",
+                    nc_repost_count=0,
+                    profile_friendship_status="none",
+                ),
+                404,
+            )
+
+        profile_id = int(profile_user["id"])
+        is_own_profile = profile_id == viewer_id
+
         profile_name = (
             profile_user.get("display_name") or profile_user["username"]
         ).strip()
-        profile_user["display_name"] = profile_name
-        is_own_profile = profile_id == viewer_id
 
-        # Profile introduction was added separately; don't break this page if that
-        # migration has not yet completed in the current database.
+        profile_user["display_name"] = profile_name
+
+        # --------------------------------------------------
+        # 3. Check available optional tables
+        # --------------------------------------------------
+        cur.execute(
+            """
+            SELECT
+                to_regclass('public.nc_friendships') IS NOT NULL
+                    AS has_friendships,
+                to_regclass('public.nc_projects') IS NOT NULL
+                    AS has_projects,
+                to_regclass('public.nc_user_presence') IS NOT NULL
+                    AS has_presence
+            """
+        )
+        table_flags = cur.fetchone()
+
+        table_exists_for_friendships = bool(
+            table_flags["has_friendships"]
+        )
+
+        # --------------------------------------------------
+        # 4. Load profile privacy setting
+        # --------------------------------------------------
+        cur.execute(
+            """
+            SELECT COALESCE(profile_private, FALSE) AS profile_private
+            FROM public.nc_user_settings
+            WHERE user_id = %s
+            """,
+            (profile_id,),
+        )
+
+        privacy_row = cur.fetchone()
+
+        profile_private = (
+            bool(privacy_row["profile_private"])
+            if privacy_row
+            else False
+        )
+
+        # --------------------------------------------------
+        # 5. Determine friendship status
+        # --------------------------------------------------
+        profile_friendship_status = "none"
+
+        if not is_own_profile and table_exists_for_friendships:
+            cur.execute(
+                """
+                SELECT requester_id, recipient_id, status
+                FROM public.nc_friendships
+                WHERE (
+                    requester_id = %s AND recipient_id = %s
+                )
+                OR (
+                    requester_id = %s AND recipient_id = %s
+                )
+                ORDER BY
+                    CASE
+                        WHEN status = 'accepted' THEN 0
+                        ELSE 1
+                    END,
+                    updated_at DESC
+                LIMIT 1
+                """,
+                (
+                    viewer_id,
+                    profile_id,
+                    profile_id,
+                    viewer_id,
+                ),
+            )
+
+            friendship_row = cur.fetchone()
+
+            if friendship_row:
+                if friendship_row["status"] == "accepted":
+                    profile_friendship_status = "accepted"
+
+                elif (
+                    friendship_row["status"] == "pending"
+                    and friendship_row["requester_id"] == viewer_id
+                ):
+                    profile_friendship_status = "outgoing_pending"
+
+                elif (
+                    friendship_row["status"] == "pending"
+                    and friendship_row["recipient_id"] == viewer_id
+                ):
+                    profile_friendship_status = "incoming_pending"
+
+        # --------------------------------------------------
+        # 6. Restrict access to private profiles
+        # --------------------------------------------------
+        if (
+            profile_private
+            and not is_own_profile
+            and profile_friendship_status != "accepted"
+        ):
+            return (
+                render_template(
+                    "nc/profile_private.html",
+                    profile_user=profile_user,
+                    active_page="profile",
+                    profile_friendship_status=profile_friendship_status,
+                ),
+                403,
+            )
+
+        # --------------------------------------------------
+        # 7. Get repost count
+        # --------------------------------------------------
+        nc_repost_count = get_nc_profile_repost_count(profile_id)
+
+        # --------------------------------------------------
+        # 8. Load profile introduction
+        # --------------------------------------------------
         cur.execute(
             """
             SELECT EXISTS (
@@ -575,79 +1123,135 @@ def nc_profile_details(username):
             ) AS has_introduction
             """
         )
-        has_introduction = bool(cur.fetchone()["has_introduction"])
+
+        has_introduction = bool(
+            cur.fetchone()["has_introduction"]
+        )
+
         profile_user["introduction"] = ""
+
         if has_introduction:
             cur.execute(
-                "SELECT COALESCE(introduction, '') AS introduction "
-                "FROM public.users WHERE id = %s",
+                """
+                SELECT COALESCE(introduction, '') AS introduction
+                FROM public.users
+                WHERE id = %s
+                """,
                 (profile_id,),
             )
+
             intro_row = cur.fetchone()
+
             if intro_row:
-                profile_user["introduction"] = intro_row["introduction"] or ""
+                profile_user["introduction"] = (
+                    intro_row["introduction"] or ""
+                )
 
-        # Original posts authored by this user (not repost activities).
-        cur.execute(
-            "SELECT COUNT(*)::integer AS total FROM public.nc_posts WHERE user_id = %s",
-            (profile_id,),
-        )
-        profile_post_count = int(cur.fetchone()["total"] or 0)
-
+        # --------------------------------------------------
+        # 9. Load authored post count
+        # --------------------------------------------------
         cur.execute(
             """
-            SELECT id, content, post_type, created_at
+            SELECT COUNT(*)::integer AS total
             FROM public.nc_posts
             WHERE user_id = %s
-            ORDER BY created_at DESC, id DESC
-            LIMIT 50
             """,
             (profile_id,),
         )
+
+        profile_post_count = int(
+            cur.fetchone()["total"] or 0
+        )
+
+        # --------------------------------------------------
+        # 10. Load authored posts
+        # --------------------------------------------------
+        cur.execute(
+                """
+                SELECT
+                    p.id,
+                    p.id AS post_id,
+                    p.user_id AS original_user_id,
+                    p.content,
+                    p.post_type,
+                    p.created_at,
+                    p.media_path,
+                    p.media_type,
+
+                    EXISTS (
+                        SELECT 1
+                        FROM public.nc_saved_posts sp
+                        WHERE sp.post_id = p.id
+                        AND sp.user_id = %s
+                    ) AS saved_by_me
+
+                FROM public.nc_posts p
+                WHERE p.user_id = %s
+                ORDER BY p.created_at DESC, p.id DESC
+                LIMIT 50
+                """,
+                (viewer_id, profile_id),
+            )
+
         profile_posts = cur.fetchall()
 
-        # Optional profile statistics: only query these if the proposed tables exist.
-        cur.execute(
-            """
-            SELECT
-                to_regclass('public.nc_friendships') IS NOT NULL AS has_friendships,
-                to_regclass('public.nc_projects') IS NOT NULL AS has_projects,
-                to_regclass('public.nc_user_presence') IS NOT NULL AS has_presence
-            """
-        )
-        table_flags = cur.fetchone()
-
+        # --------------------------------------------------
+        # 11. Count accepted friends
+        # --------------------------------------------------
         profile_friend_count = 0
-        if table_flags["has_friendships"]:
+
+        if table_exists_for_friendships:
             cur.execute(
                 """
                 SELECT COUNT(*)::integer AS total
                 FROM (
                     SELECT f.recipient_id AS friend_id
                     FROM public.nc_friendships AS f
-                    WHERE f.requester_id = %s AND f.status = 'accepted'
+                    WHERE f.requester_id = %s
+                    AND f.status = 'accepted'
+
                     UNION
+
                     SELECT f.requester_id AS friend_id
                     FROM public.nc_friendships AS f
-                    WHERE f.recipient_id = %s AND f.status = 'accepted'
+                    WHERE f.recipient_id = %s
+                    AND f.status = 'accepted'
                 ) AS accepted_friends
                 """,
                 (profile_id, profile_id),
             )
-            profile_friend_count = int(cur.fetchone()["total"] or 0)
 
+            profile_friend_count = int(
+                cur.fetchone()["total"] or 0
+            )
+
+        # --------------------------------------------------
+        # 12. Load projects
+        # --------------------------------------------------
         profile_project_count = 0
         profile_projects = []
+
         if table_flags["has_projects"]:
-            # This matches the schema in nc_profile_stats_intro_migration.sql.
-            cur.execute(
-                "SELECT COUNT(*)::integer AS total FROM public.nc_projects WHERE user_id = %s",
-                (profile_id,),
-            )
-            profile_project_count = int(cur.fetchone()["total"] or 0)
             cur.execute(
                 """
-                SELECT id, title, COALESCE(description, '') AS description, created_at
+                SELECT COUNT(*)::integer AS total
+                FROM public.nc_projects
+                WHERE user_id = %s
+                """,
+                (profile_id,),
+            )
+
+            profile_project_count = int(
+                cur.fetchone()["total"] or 0
+            )
+
+            cur.execute(
+                """
+                SELECT
+                    id,
+                    title,
+                    COALESCE(description, '') AS description,
+                    created_at
                 FROM public.nc_projects
                 WHERE user_id = %s
                 ORDER BY created_at DESC, id DESC
@@ -655,9 +1259,14 @@ def nc_profile_details(username):
                 """,
                 (profile_id,),
             )
+
             profile_projects = cur.fetchall()
 
+        # --------------------------------------------------
+        # 13. Check online presence
+        # --------------------------------------------------
         profile_is_online = False
+
         if table_flags["has_presence"]:
             cur.execute(
                 """
@@ -665,19 +1274,32 @@ def nc_profile_details(username):
                     SELECT 1
                     FROM public.nc_user_presence
                     WHERE user_id = %s
-                    AND last_seen >= CURRENT_TIMESTAMP - INTERVAL '90 seconds'
+                    AND last_seen >=
+                        CURRENT_TIMESTAMP - INTERVAL '90 seconds'
                 ) AS is_online
                 """,
                 (profile_id,),
             )
-            profile_is_online = bool(cur.fetchone()["is_online"])
 
+            profile_is_online = bool(
+                cur.fetchone()["is_online"]
+            )
+
+        # --------------------------------------------------
+        # 14. Generate profile initials
+        # --------------------------------------------------
         name_parts = profile_name.split()
+
         profile_initials = (
-            "".join(part[0] for part in name_parts[:2]).upper()
+            "".join(
+                part[0] for part in name_parts[:2]
+            ).upper()
             or profile_user["username"][:2].upper()
         )
 
+        # --------------------------------------------------
+        # 15. Render profile
+        # --------------------------------------------------
         return render_template(
             "nc/profile_details.html",
             profile_user=profile_user,
@@ -690,19 +1312,813 @@ def nc_profile_details(username):
             profile_projects=profile_projects,
             profile_posts=profile_posts,
             active_page="profile",
+            nc_repost_count=nc_repost_count,
+            profile_friendship_status=profile_friendship_status,
         )
 
     except Exception:
         db.rollback()
-        app.logger.exception("Failed to load Nodigo Circles profile for %s", username)
-        raise
+
+        app.logger.exception(
+            "Failed to load Nodigo Circles profile for %s",
+            username,
+        )
+
+        flash(
+            "Unable to load this profile. Please try again.",
+            "error",
+        )
+
+        return redirect(
+            url_for("nodigocircles_home_feed")
+        )
+
     finally:
         cur.close()
-#End of profile Details Version 0.1 (October 28, 2026)
+# End of profile Details Version 0.1 (October 28, 2026)
 
-#Feature Search Version 0.1 (Oct 28, 2026)
+# Friend System Feature (Date Added: Nov 16, 2026)
+def _nc_friend_lock_pair(cur, user_a, user_b):
+    """Serialize friendship operations for the same pair of users."""
+    cur.execute(
+        """
+        SELECT pg_advisory_xact_lock(
+            LEAST(%s::integer, %s::integer),
+            GREATEST(%s::integer, %s::integer)
+        )
+        """,
+        (user_a, user_b, user_a, user_b),
+    )
 
-@app.get("/nodigo-circles/search")
+
+def _nc_friend_get_user(cur, user_id):
+    cur.execute(
+        """
+        SELECT id, username, display_name
+        FROM public.users
+        WHERE id = %s
+        """,
+        (user_id,),
+    )
+    return cur.fetchone()
+
+
+def _nc_friend_redirect(username):
+    if username:
+        return redirect(url_for("nc_profile_details", username=username))
+    return redirect(url_for("nodigocircles_home_feed"))
+
+
+@app.post("/nc/friends/request/<int:recipient_id>")
+def nc_send_friend_request(recipient_id):
+    """Send a friend request or accept an existing reciprocal request."""
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id is None:
+        return redirect(url_for("login"))
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id == recipient_id:
+        flash("You cannot send a friend request to yourself.", "error")
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    db = get_db()
+    cur = db.cursor()
+    profile_username = None
+
+    try:
+        _nc_friend_lock_pair(cur, viewer_id, recipient_id)
+
+        recipient = _nc_friend_get_user(cur, recipient_id)
+
+        if recipient is None:
+            db.rollback()
+            flash("That member could not be found.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        profile_username = recipient["username"]
+
+        cur.execute(
+            """
+            SELECT id, requester_id, recipient_id, status
+            FROM public.nc_friendships
+            WHERE (
+                requester_id = %s AND recipient_id = %s
+            )
+            OR (
+                requester_id = %s AND recipient_id = %s
+            )
+            FOR UPDATE
+            """,
+            (viewer_id, recipient_id, recipient_id, viewer_id),
+        )
+
+        relationships = cur.fetchall()
+
+        accepted = next(
+            (row for row in relationships if row["status"] == "accepted"),
+            None,
+        )
+
+        if accepted:
+            db.rollback()
+            flash("You are already friends with this member.", "info")
+            return _nc_friend_redirect(profile_username)
+
+        outgoing = next(
+            (
+                row
+                for row in relationships
+                if row["requester_id"] == viewer_id
+                and row["recipient_id"] == recipient_id
+                and row["status"] == "pending"
+            ),
+            None,
+        )
+
+        if outgoing:
+            db.rollback()
+            flash("Your friend request is already pending.", "info")
+            return _nc_friend_redirect(profile_username)
+
+        incoming = next(
+            (
+                row
+                for row in relationships
+                if row["requester_id"] == recipient_id
+                and row["recipient_id"] == viewer_id
+                and row["status"] == "pending"
+            ),
+            None,
+        )
+
+        actor = _nc_friend_get_user(cur, viewer_id)
+        actor_name = (
+            (actor or {}).get("display_name")
+            or (actor or {}).get("username")
+            or "A member"
+        )
+
+        if incoming:
+            # Accept the existing incoming request instead of creating
+            # a reciprocal pending request.
+            cur.execute(
+                """
+                UPDATE public.nc_friendships
+                SET status = 'accepted',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (incoming["id"],),
+            )
+
+            create_nc_notification(
+                cur,
+                recipient_id,
+                "friend_accepted",
+                "Friend request accepted",
+                f"{actor_name} accepted your friend request.",
+                actor_user_id=viewer_id,
+                target_url=url_for(
+                    "nc_profile_details",
+                    username=actor["username"],
+                ),
+            )
+
+            db.commit()
+            flash("You are now friends with this member.", "success")
+            return _nc_friend_redirect(profile_username)
+
+        # Remove old declined or other non-active records for this pair.
+        cur.execute(
+            """
+            DELETE FROM public.nc_friendships
+            WHERE (
+                requester_id = %s AND recipient_id = %s
+            )
+            OR (
+                requester_id = %s AND recipient_id = %s
+            )
+            """,
+            (viewer_id, recipient_id, recipient_id, viewer_id),
+        )
+
+        # Create the new pending request.
+        cur.execute(
+            """
+            INSERT INTO public.nc_friendships
+                (requester_id, recipient_id, status)
+            VALUES (%s, %s, 'pending')
+            """,
+            (viewer_id, recipient_id),
+        )
+
+        # Notify the recipient that a request was sent.
+        create_nc_notification(
+            cur,
+            recipient_id,
+            "friend_request",
+            "New friend request",
+            f"{actor_name} sent you a friend request.",
+            actor_user_id=viewer_id,
+            target_url=url_for(
+                "nc_profile_details",
+                username=actor["username"],
+            ),
+        )
+
+        db.commit()
+
+        flash("Friend request sent.", "success")
+        return _nc_friend_redirect(profile_username)
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to send friend request from %s to %s",
+            viewer_id,
+            recipient_id,
+        )
+        flash("Could not send the friend request. Please try again.", "error")
+        return _nc_friend_redirect(profile_username)
+
+    finally:
+        cur.close()
+
+
+@app.post("/nc/friends/accept/<int:requester_id>")
+def nc_accept_friend_request(requester_id):
+    """Accept an incoming pending friend request."""
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id is None:
+        return redirect(url_for("login"))
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id == requester_id:
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    db = get_db()
+    cur = db.cursor()
+    profile_username = None
+
+    try:
+        _nc_friend_lock_pair(cur, viewer_id, requester_id)
+
+        requester = _nc_friend_get_user(cur, requester_id)
+
+        if requester is None:
+            db.rollback()
+            flash("That member could not be found.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        profile_username = requester["username"]
+
+        cur.execute(
+            """
+            SELECT id
+            FROM public.nc_friendships
+            WHERE requester_id = %s
+            AND recipient_id = %s
+            AND status = 'pending'
+            FOR UPDATE
+            """,
+            (requester_id, viewer_id),
+        )
+
+        friendship = cur.fetchone()
+
+        if friendship is None:
+            db.rollback()
+            flash("This friend request is no longer available.", "info")
+            return _nc_friend_redirect(profile_username)
+
+        cur.execute(
+            """
+            UPDATE public.nc_friendships
+            SET status = 'accepted',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s
+            """,
+            (friendship["id"],),
+        )
+
+        actor = _nc_friend_get_user(cur, viewer_id)
+
+        actor_name = (
+            (actor or {}).get("display_name")
+            or (actor or {}).get("username")
+            or "A member"
+        )
+
+        create_nc_notification(
+            cur,
+            requester_id,
+            "friend_accepted",
+            "Friend request accepted",
+            f"{actor_name} accepted your friend request.",
+            actor_user_id=viewer_id,
+            target_url=url_for(
+                "nc_profile_details",
+                username=actor["username"],
+            ),
+        )
+
+        db.commit()
+
+        flash("Friend request accepted. You are now friends.", "success")
+        return _nc_friend_redirect(profile_username)
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to accept friend request from %s",
+            requester_id,
+        )
+        flash("Could not accept the friend request.", "error")
+        return _nc_friend_redirect(profile_username)
+
+    finally:
+        cur.close()
+
+
+@app.post("/nc/friends/decline/<int:requester_id>")
+def nc_decline_friend_request(requester_id):
+    """Decline an incoming pending friend request."""
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id is None:
+        return redirect(url_for("login"))
+
+    viewer_id = session.get("user_id")
+
+    db = get_db()
+    cur = db.cursor()
+    profile_username = None
+
+    try:
+        _nc_friend_lock_pair(cur, viewer_id, requester_id)
+
+        requester = _nc_friend_get_user(cur, requester_id)
+
+        if requester:
+            profile_username = requester["username"]
+
+        cur.execute(
+            """
+            DELETE FROM public.nc_friendships
+            WHERE requester_id = %s
+            AND recipient_id = %s
+            AND status = 'pending'
+            """,
+            (requester_id, viewer_id),
+        )
+
+        was_deleted = cur.rowcount > 0
+
+        db.commit()
+
+        if was_deleted:
+            flash("Friend request declined.", "success")
+        else:
+            flash("This friend request is no longer available.", "info")
+
+        return _nc_friend_redirect(profile_username)
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to decline friend request from %s",
+            requester_id,
+        )
+        flash("Could not decline the friend request.", "error")
+        return _nc_friend_redirect(profile_username)
+
+    finally:
+        cur.close()
+
+
+@app.post("/nc/friends/cancel/<int:recipient_id>")
+def nc_cancel_friend_request(recipient_id):
+    """Cancel an outgoing pending friend request."""
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id is None:
+        return redirect(url_for("login"))
+
+    viewer_id = session.get("user_id")
+
+    db = get_db()
+    cur = db.cursor()
+    profile_username = None
+
+    try:
+        _nc_friend_lock_pair(cur, viewer_id, recipient_id)
+
+        recipient = _nc_friend_get_user(cur, recipient_id)
+
+        if recipient:
+            profile_username = recipient["username"]
+
+        cur.execute(
+            """
+            DELETE FROM public.nc_friendships
+            WHERE requester_id = %s
+            AND recipient_id = %s
+            AND status = 'pending'
+            """,
+            (viewer_id, recipient_id),
+        )
+
+        was_deleted = cur.rowcount > 0
+
+        db.commit()
+
+        if was_deleted:
+            flash("Friend request cancelled.", "success")
+        else:
+            flash("There is no pending request to cancel.", "info")
+
+        return _nc_friend_redirect(profile_username)
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to cancel friend request to %s",
+            recipient_id,
+        )
+        flash("Could not cancel the friend request.", "error")
+        return _nc_friend_redirect(profile_username)
+
+    finally:
+        cur.close()
+
+
+@app.post("/nc/friends/remove/<int:friend_id>")
+def nc_unfriend(friend_id):
+    """Remove an accepted friendship in either direction."""
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id is None:
+        return redirect(url_for("login"))
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id == friend_id:
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    db = get_db()
+    cur = db.cursor()
+    profile_username = None
+
+    try:
+        _nc_friend_lock_pair(cur, viewer_id, friend_id)
+
+        friend = _nc_friend_get_user(cur, friend_id)
+
+        if friend is None:
+            db.rollback()
+            flash("That member could not be found.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        profile_username = friend["username"]
+
+        cur.execute(
+            """
+            DELETE FROM public.nc_friendships
+            WHERE status = 'accepted'
+            AND (
+                    (requester_id = %s AND recipient_id = %s)
+                OR (requester_id = %s AND recipient_id = %s)
+            )
+            """,
+            (viewer_id, friend_id, friend_id, viewer_id),
+        )
+
+        was_deleted = cur.rowcount > 0
+
+        db.commit()
+
+        if was_deleted:
+            flash("This member has been removed from your friends.", "success")
+        else:
+            flash("You are not currently friends with this member.", "info")
+
+        return _nc_friend_redirect(profile_username)
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to remove friendship between %s and %s",
+            viewer_id,
+            friend_id,
+        )
+        flash("Could not remove this friend.", "error")
+        return _nc_friend_redirect(profile_username)
+
+    finally:
+        cur.close()
+
+
+# Date Added: Nov 16, 2026
+
+@app.get("/nc/friends", defaults={"username": None})
+@app.get("/nc/friends/<string:username>")
+def nc_friends_directory(username):
+    """Display an authorized member's accepted friends with search and pagination."""
+
+    viewer_id = session.get("user_id")
+
+    if viewer_id is None:
+        return redirect(url_for("login"))
+
+    viewer_id = int(viewer_id)
+
+    page_size = 20
+
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except (TypeError, ValueError):
+        page = 1
+
+    search_query = (request.args.get("q") or "").strip()[:80]
+    search_pattern = f"%{search_query}%"
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        # Resolve the directory owner's username.
+        if not username:
+            cur.execute(
+                """
+                SELECT username
+                FROM public.users
+                WHERE id = %s
+                """,
+                (viewer_id,),
+            )
+            viewer = cur.fetchone()
+
+            if viewer is None:
+                session.clear()
+                return redirect(url_for("login"))
+
+            username = viewer["username"]
+
+        # Retrieve the profile owner.
+        cur.execute(
+            """
+            SELECT
+                id,
+                username,
+                COALESCE(
+                    NULLIF(BTRIM(display_name), ''),
+                    username
+                ) AS display_name
+            FROM public.users
+            WHERE username = %s
+            """,
+            (username,),
+        )
+
+        profile_user = cur.fetchone()
+
+        if profile_user is None:
+            flash("This member could not be found.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        profile_id = int(profile_user["id"])
+        is_own_directory = profile_id == viewer_id
+
+        # Respect the profile owner's privacy setting.
+        cur.execute(
+            """
+            SELECT COALESCE(profile_private, FALSE) AS profile_private
+            FROM public.nc_user_settings
+            WHERE user_id = %s
+            """,
+            (profile_id,),
+        )
+
+        privacy_row = cur.fetchone()
+        profile_private = (
+            bool(privacy_row["profile_private"])
+            if privacy_row else False
+        )
+
+        # A private profile's friends list is visible only to
+        # the owner or an accepted friend.
+        if profile_private and not is_own_directory:
+            cur.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM public.nc_friendships
+                    WHERE status = 'accepted'
+                    AND (
+                        (requester_id = %s AND recipient_id = %s)
+                        OR
+                        (requester_id = %s AND recipient_id = %s)
+                    )
+                ) AS is_friend
+                """,
+                (viewer_id, profile_id, profile_id, viewer_id),
+            )
+
+            friendship_access = cur.fetchone()
+
+            if not friendship_access or not friendship_access["is_friend"]:
+                return redirect(
+                    url_for(
+                        "nc_profile_details",
+                        username=profile_user["username"],
+                    )
+                )
+
+        # Count matching accepted friends.
+        cur.execute(
+            """
+            WITH accepted_friends AS (
+                SELECT
+                    CASE
+                        WHEN f.requester_id = %s
+                        THEN f.recipient_id
+                        ELSE f.requester_id
+                    END AS friend_id,
+                    MAX(f.updated_at) AS connected_at
+                FROM public.nc_friendships AS f
+                WHERE f.status = 'accepted'
+                AND (
+                    f.requester_id = %s
+                    OR f.recipient_id = %s
+                )
+                GROUP BY 1
+            )
+            SELECT COUNT(*)::integer AS total
+            FROM accepted_friends AS af
+            JOIN public.users AS u
+                ON u.id = af.friend_id
+            WHERE
+                u.username ILIKE %s
+                OR COALESCE(
+                    NULLIF(BTRIM(u.display_name), ''),
+                    u.username
+                ) ILIKE %s
+            """,
+            (
+                profile_id,
+                profile_id,
+                profile_id,
+                search_pattern,
+                search_pattern,
+            ),
+        )
+
+        count_row = cur.fetchone()
+        total_friends = int(count_row["total"] or 0)
+
+        total_pages = max(
+            1,
+            (total_friends + page_size - 1) // page_size,
+        )
+
+        page = min(page, total_pages)
+        offset = (page - 1) * page_size
+
+        # Retrieve only the current page of friends.
+        cur.execute(
+            """
+            WITH accepted_friends AS (
+                SELECT
+                    CASE
+                        WHEN f.requester_id = %s
+                        THEN f.recipient_id
+                        ELSE f.requester_id
+                    END AS friend_id,
+                    MAX(f.updated_at) AS connected_at
+                FROM public.nc_friendships AS f
+                WHERE f.status = 'accepted'
+                AND (
+                    f.requester_id = %s
+                    OR f.recipient_id = %s
+                )
+                GROUP BY 1
+            )
+            SELECT
+                u.id,
+                u.username,
+                COALESCE(
+                    NULLIF(BTRIM(u.display_name), ''),
+                    u.username
+                ) AS display_name,
+                af.connected_at,
+                EXISTS (
+                    SELECT 1
+                    FROM public.nc_user_presence AS p
+                    WHERE p.user_id = u.id
+                    AND p.last_seen >=
+                        CURRENT_TIMESTAMP - INTERVAL '90 seconds'
+                ) AS is_online
+            FROM accepted_friends AS af
+            JOIN public.users AS u
+                ON u.id = af.friend_id
+            WHERE
+                u.username ILIKE %s
+                OR COALESCE(
+                    NULLIF(BTRIM(u.display_name), ''),
+                    u.username
+                ) ILIKE %s
+            ORDER BY
+                af.connected_at DESC NULLS LAST,
+                LOWER(
+                    COALESCE(
+                        NULLIF(BTRIM(u.display_name), ''),
+                        u.username
+                    )
+                ),
+                LOWER(u.username)
+            LIMIT %s OFFSET %s
+            """,
+            (
+                profile_id,
+                profile_id,
+                profile_id,
+                search_pattern,
+                search_pattern,
+                page_size,
+                offset,
+            ),
+        )
+
+        friend_rows = cur.fetchall()
+
+        # Prepare display data.
+        friends = []
+
+        for friend in friend_rows:
+            friend_name = friend["display_name"] or friend["username"]
+
+            name_parts = friend_name.split()
+
+            initials = (
+                "".join(part[0] for part in name_parts[:2]).upper()
+                or friend["username"][:2].upper()
+            )
+
+            friends.append(
+                {
+                    "id": friend["id"],
+                    "username": friend["username"],
+                    "display_name": friend_name,
+                    "initials": initials,
+                    "is_online": bool(friend["is_online"]),
+                    "connected_at": friend["connected_at"],
+                }
+            )
+
+        start_item = offset + 1 if friends else 0
+        end_item = offset + len(friends)
+
+        return render_template(
+            "nc/friends.html",
+            profile_user=profile_user,
+            friends=friends,
+            total_friends=total_friends,
+            search_query=search_query,
+            page=page,
+            total_pages=total_pages,
+            start_item=start_item,
+            end_item=end_item,
+            active_page="friends",
+            is_own_directory=is_own_directory,
+        )
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to load Friends Directory for %s",
+            username,
+        )
+        flash("Unable to load the Friends Directory.", "error")
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    finally:
+        cur.close()
+
+# End of Friend System Feature (Date Added: Nov 16, 2026)
+
+# Feature Search Version 0.1 (Oct 28, 2026)
+
+
+@app.get("/nc/search")
 def nc_search():
     user_id = session.get("user_id")
     if user_id is None:
@@ -781,19 +2197,33 @@ def nc_search():
         )
         project_columns = {row["column_name"] for row in cur.fetchall()}
         title_col = next(
-            (name for name in ("title", "name", "project_name") if name in project_columns),
+            (
+                name
+                for name in ("title", "name", "project_name")
+                if name in project_columns
+            ),
             None,
         )
         description_col = next(
-            (name for name in ("description", "summary", "content") if name in project_columns),
+            (
+                name
+                for name in ("description", "summary", "content")
+                if name in project_columns
+            ),
             None,
         )
 
         if "id" in project_columns and "user_id" in project_columns and title_col:
             project_search_available = True
             title_sql = f'p."{title_col}"::text'
-            description_sql = f'p."{description_col}"::text' if description_col else "''::text"
-            created_sql = "p.created_at" if "created_at" in project_columns else "NULL::timestamptz"
+            description_sql = (
+                f'p."{description_col}"::text' if description_col else "''::text"
+            )
+            created_sql = (
+                "p.created_at"
+                if "created_at" in project_columns
+                else "NULL::timestamptz"
+            )
 
             cur.execute(
                 f"""
@@ -831,10 +2261,12 @@ def nc_search():
         raise
     finally:
         cur.close()
-#End of Feature Search Version 0.1 (Oct 28, 2026)
 
-#Social Media Home page functions
-#file Validation
+
+# End of Feature Search Version 0.1 (Oct 28, 2026)
+
+# Social Media Home page functions
+# file Validation
 def _nc_validate_image_bytes(extension, data):
     """Check basic file signatures; SVG is intentionally not accepted."""
     if extension in {".jpg", ".jpeg"}:
@@ -846,20 +2278,72 @@ def _nc_validate_image_bytes(extension, data):
     if extension == ".webp":
         return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
     return False
-#Removing Moment file
+
+
+# Removing Moment file
 def _nc_remove_moment_file(relative_path):
     """Delete a stored story image only if it stays inside the story upload folder."""
     if not relative_path or not app.static_folder:
         return
-    upload_root = os.path.realpath(os.path.join(app.static_folder, "uploads", "nc_moments"))
+    upload_root = os.path.realpath(
+        os.path.join(app.static_folder, "uploads", "nc_moments")
+    )
     target = os.path.realpath(os.path.join(app.static_folder, relative_path))
     try:
-        if os.path.commonpath([upload_root, target]) == upload_root and os.path.isfile(target):
+        if os.path.commonpath([upload_root, target]) == upload_root and os.path.isfile(
+            target
+        ):
             os.remove(target)
     except (OSError, ValueError):
-        app.logger.warning("Unable to remove expired Nodigo moment image: %s", relative_path)
+        app.logger.warning(
+            "Unable to remove expired Nodigo moment image: %s", relative_path
+        )
 
-#Nodigo Homefeed
+
+# Media Post Feature (Date Added: Nov 15, 2026)
+def _nc_validate_post_media_bytes(extension, data):
+    """Validate uploaded post media using its file signature."""
+
+    # Images use the existing Moments image validation.
+    if extension in NC_POST_IMAGE_EXTENSIONS:
+        return _nc_validate_image_bytes(extension, data)
+
+    # MP4 and MOV files normally contain an ISO Base Media File Type Box.
+    if extension in {".mp4", ".mov"}:
+        return len(data) >= 12 and data[4:8] == b"ftyp"
+
+    # WebM files use the EBML signature.
+    if extension == ".webm":
+        return data.startswith(b"\x1a\x45\xdf\xa3")
+
+    return False
+
+
+def _nc_remove_post_file(relative_path):
+    """Remove a post upload only if it is inside the post upload folder."""
+
+    if not relative_path or not app.static_folder:
+        return
+
+    upload_root = os.path.realpath(
+        os.path.join(app.static_folder, "uploads", "nc_posts")
+    )
+
+    target = os.path.realpath(os.path.join(app.static_folder, relative_path))
+
+    try:
+        if os.path.commonpath([upload_root, target]) == upload_root and os.path.isfile(
+            target
+        ):
+            os.remove(target)
+
+    except (OSError, ValueError):
+        app.logger.warning("Unable to remove Nodigo post media: %s", relative_path)
+
+
+# End
+
+# Nodigo Homefeed
 @app.route("/nc/home", methods=["GET", "POST"])
 def nodigocircles_home_feed():
     user_id = session.get("user_id")
@@ -881,7 +2365,10 @@ def nodigocircles_home_feed():
             (user_id,),
         )
         current_user = cur.fetchone()
-
+        
+        #separating the username
+        username = current_user["username"]
+        
         if current_user is None:
             session.clear()
             return redirect(url_for("login"))
@@ -890,23 +2377,29 @@ def nodigocircles_home_feed():
             current_user.get("display_name") or current_user["username"]
         ).strip()
 
-        username = current_user["username"]
         name_parts = display_name.split()
 
         avatar_initials = (
-            "".join(part[0] for part in name_parts[:2]).upper()
-            or username[:2].upper()
+            name_parts[0][0].upper()
+            if name_parts
+            else current_user["username"][0].upper()
         )
 
-        # CREATE AND SAVE A NEW POST v1.0(Oct 24, 2026)
+        # New Feature create and post with Media feature (Update Date: Nov 15, 2026)
         if request.method == "POST":
             content = request.form.get("content", "").strip()
             post_type = request.form.get("post_type", "update").strip().lower()
 
+            upload = request.files.get("post_media")
+            has_upload = bool(upload and upload.filename)
+
             allowed_types = {"update", "project", "question"}
 
-            if not content:
-                flash("Write something before posting.", "error")
+            # Allow text-only, media-only, or text + media posts.
+            if not content and not has_upload:
+                flash(
+                    "Write something or attach a photo/video before posting.", "error"
+                )
                 return redirect(url_for("nodigocircles_home_feed"))
 
             if len(content) > 1600:
@@ -923,29 +2416,103 @@ def nodigocircles_home_feed():
                 )
                 return redirect(url_for("nodigocircles_home_feed"))
 
-            # IMPORTANT: Actually insert the new post into PostgreSQL.
-            #Update Date Oct 29, 2026
+            media_path = None
+            media_type = None
 
-            # 1. Save the post first.
-            cur.execute(
-                """
-                INSERT INTO public.nc_posts
-                    (user_id, content, post_type)
-                VALUES (%s, %s, %s)
-                RETURNING id
-                """,
-                (user_id, content, post_type),
-            )
+            # Validate and save an optional photo or video.
+            if has_upload:
+                original_name = upload.filename or ""
+                extension = os.path.splitext(original_name)[1].lower()
 
-            saved_post = cur.fetchone()
+                if extension not in NC_POST_MEDIA_EXTENSIONS:
+                    flash(
+                        "Unsupported media. Use JPG, PNG, GIF, WEBP, MP4, MOV, or WEBM.",
+                        "error",
+                    )
+                    return redirect(url_for("nodigocircles_home_feed"))
 
-            if saved_post is None:
-                raise RuntimeError(
-                    "Post creation failed: PostgreSQL returned no post ID."
+                media_bytes = upload.stream.read(NC_POST_MEDIA_MAX_BYTES + 1)
+
+                if len(media_bytes) > NC_POST_MEDIA_MAX_BYTES:
+                    flash("Post media must be 50 MB or smaller.", "error")
+                    return redirect(url_for("nodigocircles_home_feed"))
+
+                if not _nc_validate_post_media_bytes(extension, media_bytes):
+                    flash(
+                        "The uploaded file is invalid or does not match its file extension.",
+                        "error",
+                    )
+                    return redirect(url_for("nodigocircles_home_feed"))
+
+                if extension in NC_POST_IMAGE_EXTENSIONS:
+                    media_type = "image"
+                else:
+                    media_type = "video"
+
+                upload_dir = os.path.join(app.static_folder, "uploads", "nc_posts")
+
+                os.makedirs(upload_dir, exist_ok=True)
+
+                safe_name = f"{uuid.uuid4().hex}{extension}"
+
+                absolute_path = os.path.join(upload_dir, safe_name)
+
+                relative_path = os.path.relpath(absolute_path, app.static_folder)
+
+                media_path = relative_path.replace(os.sep, "/")
+
+                with open(absolute_path, "wb") as media_file:
+                    media_file.write(media_bytes)
+
+            # Save the post and its optional media information.
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO public.nc_posts
+                        (
+                            user_id,
+                            content,
+                            post_type,
+                            media_path,
+                            media_type
+                        )
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING id
+                    """,
+                    (
+                        user_id,
+                        content,
+                        post_type,
+                        media_path,
+                        media_type,
+                    ),
                 )
 
-            # 2. Commit the post before attempting notifications.
-            db.commit()
+                saved_post = cur.fetchone()
+
+                if saved_post is None:
+                    raise RuntimeError(
+                        "Post creation failed: PostgreSQL returned no post ID."
+                    )
+
+                db.commit()
+
+            except Exception:
+                db.rollback()
+
+                # If saving the post fails, remove the uploaded file too.
+                if media_path:
+                    _nc_remove_post_file(media_path)
+
+                raise
+
+            app.logger.info(
+                "Nodigo post saved: post_id=%s, user_id=%s, type=%s, media=%s",
+                saved_post["id"],
+                user_id,
+                post_type,
+                media_type or "none",
+            )
 
             app.logger.info(
                 "Nodigo post saved: post_id=%s, user_id=%s, type=%s",
@@ -965,9 +2532,7 @@ def nodigocircles_home_feed():
                         AS has_friendships
                     """
                 )
-                friendship_table_exists = bool(
-                    cur.fetchone()["has_friendships"]
-                )
+                friendship_table_exists = bool(cur.fetchone()["has_friendships"])
 
                 if friendship_table_exists:
                     cur.execute(
@@ -1001,8 +2566,7 @@ def nodigocircles_home_feed():
                             notification_type="new_post",
                             title=f"{display_name} published a new post",
                             message=(
-                                f"{display_name} published a new "
-                                f"{post_type}."
+                                f"{display_name} published a new " f"{post_type}."
                             ),
                             target_url=url_for(
                                 "nc_post_detail",
@@ -1061,23 +2625,25 @@ def nodigocircles_home_feed():
         for old_row in expired_rows:
             _nc_remove_moment_file(old_row.get("image_path"))
 
-         
         # LOAD THE FEED: ORIGINAL POSTS AND SHARES v1.0(Oct 24, 2026)
-        
+
         cur.execute(
             """
             WITH feed_items AS (
                 -- Original posts appear under their authors.
                 SELECT
-                    'post'::text AS feed_kind,
-                    p.id AS feed_item_id,
-                    p.id AS post_id,
-                    p.user_id AS actor_user_id,
-                    p.user_id AS original_user_id,
-                    p.content,
-                    p.post_type,
-                    p.created_at AS feed_created_at
-                FROM public.nc_posts AS p
+                'post'::text AS feed_kind,
+                p.id AS feed_item_id,
+                p.id AS post_id,
+                p.user_id AS actor_user_id,
+                p.user_id AS original_user_id,
+                p.content,
+                p.post_type,
+                p.media_path,
+                p.media_type,
+                p.created_at AS feed_created_at,
+                p.edited_at
+            FROM public.nc_posts AS p
 
                 UNION ALL
 
@@ -1090,7 +2656,10 @@ def nodigocircles_home_feed():
                     p.user_id AS original_user_id,
                     p.content,
                     p.post_type,
-                    s.created_at AS feed_created_at
+                    p.media_path,
+                    p.media_type,
+                    s.created_at AS feed_created_at,
+                    p.edited_at
                 FROM public.nc_post_shares AS s
                 JOIN public.nc_posts AS p
                     ON p.id = s.post_id
@@ -1103,7 +2672,10 @@ def nodigocircles_home_feed():
                 f.original_user_id,
                 f.content,
                 f.post_type,
+                f.media_path,
+                f.media_type,
                 f.feed_created_at AS created_at,
+                f.edited_at,
 
                 COALESCE(
                     NULLIF(BTRIM(actor.display_name), ''),
@@ -1124,7 +2696,11 @@ def nodigocircles_home_feed():
                     FROM public.nc_post_shares AS total_shares
                     WHERE total_shares.post_id = f.post_id
                 ) AS share_count,
-
+                (
+                    SELECT COUNT(*)::integer
+                    FROM public.nc_post_comments AS total_comments
+                    WHERE total_comments.post_id = f.post_id
+                ) AS comment_count,
                 EXISTS (
                     SELECT 1
                     FROM public.nc_post_shares AS mine
@@ -1151,9 +2727,8 @@ def nodigocircles_home_feed():
 
         posts = cur.fetchall()
 
-         
         # LOAD UNEXPIRED MOMENTS v1.0(Oct 24, 2026)
-         
+
         cur.execute(
             """
             SELECT
@@ -1187,9 +2762,9 @@ def nodigocircles_home_feed():
         )
 
         moments = cur.fetchall()
-        #Additonal feature Notification (Oct 29,2026)
+        # Additonal feature Notification (Oct 29,2026)
         cur.execute(
-                """
+            """
                 SELECT
                     n.id,
                     n.notification_type,
@@ -1210,10 +2785,10 @@ def nodigocircles_home_feed():
                 ORDER BY n.created_at DESC, n.id DESC
                 LIMIT 5
                 """,
-                (user_id,),
-            )
+            (user_id,),
+        )
         recent_notifications = cur.fetchall()
-        
+
         cur.execute(
             """
             SELECT COUNT(*)::integer AS unread_count
@@ -1223,34 +2798,46 @@ def nodigocircles_home_feed():
             (user_id,),
         )
         notification_unread_count = cur.fetchone()["unread_count"]
-        #End of Additonal feature Notification (Oct 29,2026)
+        # End of Additonal feature Notification (Oct 29,2026)
+        
+        #profile Identity for Homefeed (Date Added: Nov 18, 2026)    
+        
+        cur.execute(
+                    """
+                    SELECT id, username, display_name
+                    FROM public.users
+                    WHERE username = %s
+                    """,
+                    (username,),
+                )
+        profile_user = cur.fetchone()
         
         # Render the Homepage  v1.0(Oct 24, 2026)
         return render_template(
             "nc/home.html",
             display_name=display_name,
-            username=username,
+            #username=username,
             avatar_initials=avatar_initials,
             posts=posts,
             moments=moments,
             current_user_id=user_id,
-            #Additional feature calling (Oct 29, 2026)
+            # Additional feature calling (Oct 29, 2026)
             recent_notifications=recent_notifications,
             notification_unread_count=notification_unread_count,
+            profile_user=profile_user,
         )
 
     except Exception:
         db.rollback()
-        app.logger.exception(
-            "Failed to load or update the Nodigo Circles home feed"
-        )
+        app.logger.exception("Failed to load or update the Nodigo Circles home feed")
         raise
 
     finally:
         cur.close()
 
-#Nodigo Moment Function
-@app.post("/nodigo-circles/moments")
+
+# Nodigo Moment Function
+@app.post("/nc/moments")
 def nc_create_moment():
     user_id = session.get("user_id")
     if user_id is None:
@@ -1288,7 +2875,9 @@ def nc_create_moment():
             flash("Moment photos must be 5 MB or smaller.", "error")
             return redirect(url_for("nodigocircles_home_feed"))
         if not _nc_validate_image_bytes(extension, image_bytes):
-            flash("The uploaded file does not look like a valid supported image.", "error")
+            flash(
+                "The uploaded file does not look like a valid supported image.", "error"
+            )
             return redirect(url_for("nodigocircles_home_feed"))
 
         upload_dir = os.path.join(app.static_folder, "uploads", "nc_moments")
@@ -1339,7 +2928,7 @@ def nc_create_moment():
 
 
 # Pass It On / Share Post
-@app.post("/nodigo-circles/posts/<int:post_id>/share")
+@app.post("/nc/posts/<int:post_id>/share")
 def nc_share_post(post_id):
     user_id = session.get("user_id")
 
@@ -1448,9 +3037,229 @@ def nc_share_post(post_id):
     finally:
         cur.close()
 
-#Additional Feature Oct 29, 2026
+
+# Edit post Feature (Date Added: Nov 15, 2026)
+@app.route("/nc/posts/<int:post_id>/edit", methods=["POST"])
+def nc_edit_post(post_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        # Verify ownership and retrieve the existing post.
+        cur.execute(
+            """
+            SELECT
+                id,
+                user_id,
+                content,
+                post_type,
+                media_path
+            FROM public.nc_posts
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (post_id,),
+        )
+
+        post = cur.fetchone()
+
+        if post is None:
+            db.rollback()
+            flash("This post is no longer available.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        if post["user_id"] != user_id:
+            db.rollback()
+            flash("You are not allowed to edit this post.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        content = request.form.get("content", "").strip()
+        post_type = request.form.get("post_type", "update").strip().lower()
+
+        allowed_types = {"update", "project", "question"}
+
+        if not content and not post.get("media_path"):
+            db.rollback()
+            flash(
+                "Your post must contain text or an attached photo/video.",
+                "error",
+            )
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        if len(content) > 1600:
+            db.rollback()
+            flash(
+                "Your post must be 1,600 characters or fewer.",
+                "error",
+            )
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        if post_type not in allowed_types:
+            db.rollback()
+            flash("Please select a valid post type.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        # Update only the caption and post type.
+        # Existing media_path and media_type remain untouched.
+        cur.execute(
+            """
+            UPDATE public.nc_posts
+            SET
+                content = %s,
+                post_type = %s,
+                edited_at = CURRENT_TIMESTAMP
+            WHERE id = %s
+            AND user_id = %s
+            RETURNING id
+            """,
+            (content, post_type, post_id, user_id),
+        )
+
+        updated_post = cur.fetchone()
+
+        if updated_post is None:
+            db.rollback()
+            flash("The post could not be updated.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        db.commit()
+
+        app.logger.info(
+            "Nodigo post edited: post_id=%s, user_id=%s",
+            post_id,
+            user_id,
+        )
+
+        flash("Your post has been updated successfully!", "success")
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to edit Nodigo post %s for user %s",
+            post_id,
+            user_id,
+        )
+        flash("We couldn't update your post. Please try again.", "error")
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    finally:
+        cur.close()
+
+
+# End
+
+# Delete post feature (Date Added: Nov 15, 2026)
+@app.route("/nc/posts/<int:post_id>/delete", methods=["POST"])
+def nc_delete_post(post_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return redirect(url_for("login"))
+
+    db = get_db()
+    cur = db.cursor()
+
+    media_path = None
+
+    try:
+        # Verify ownership and lock the original post.
+        cur.execute(
+            """
+            SELECT id, user_id, media_path
+            FROM public.nc_posts
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (post_id,),
+        )
+
+        post = cur.fetchone()
+
+        if post is None:
+            db.rollback()
+            flash("This post is no longer available.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        if post["user_id"] != user_id:
+            db.rollback()
+            flash("You are not allowed to delete this post.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        media_path = post.get("media_path")
+
+        # Remove repost/share records referencing this original post.
+        cur.execute(
+            """
+            DELETE FROM public.nc_post_shares
+            WHERE post_id = %s
+            """,
+            (post_id,),
+        )
+
+        # Delete only the original post belonging to the logged-in user.
+        cur.execute(
+            """
+            DELETE FROM public.nc_posts
+            WHERE id = %s
+            AND user_id = %s
+            RETURNING id
+            """,
+            (post_id, user_id),
+        )
+
+        deleted_post = cur.fetchone()
+
+        if deleted_post is None:
+            db.rollback()
+            flash("The post could not be deleted.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
+
+        db.commit()
+
+        # Remove the uploaded media only after the database deletion succeeds.
+        if media_path:
+            try:
+                _nc_remove_post_file(media_path)
+            except Exception:
+                app.logger.exception(
+                    "Post %s was deleted, but its media file could not be removed",
+                    post_id,
+                )
+
+        app.logger.info(
+            "Nodigo post deleted: post_id=%s, user_id=%s",
+            post_id,
+            user_id,
+        )
+
+        flash("Your post has been deleted successfully.", "success")
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to delete Nodigo post %s for user %s",
+            post_id,
+            user_id,
+        )
+        flash("We couldn't delete your post. Please try again.", "error")
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    finally:
+        cur.close()
+
+
+# End
+
+# Additional Feature Oct 29, 2026
 # Open the actual post from a notification.
-@app.get("/nodigo-circles/posts/<int:post_id>")
+@app.get("/nc/posts/<int:post_id>")
 def nc_post_detail(post_id):
     user_id = session.get("user_id")
 
@@ -1507,15 +3316,120 @@ def nc_post_detail(post_id):
 
     except Exception:
         db.rollback()
-        app.logger.exception(
-            "Failed to open Nodigo post %s", post_id
-        )
+        app.logger.exception("Failed to open Nodigo post %s", post_id)
         raise
 
     finally:
         cur.close()
 
-#Feature Notification Clank Clank (Oct 29, 2026)
+
+# Nodigo Circles Saved Posts Feature (Date Added: Nov 18, 2026)
+
+@app.post("/nc/posts/<int:post_id>/save")
+def nc_save_post(post_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return jsonify({
+            "success": False,
+            "message": "Please log in to save posts."
+        }), 401
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        cur.execute(
+            "SELECT id FROM public.nc_posts WHERE id = %s",
+            (post_id,)
+        )
+
+        if cur.fetchone() is None:
+            return jsonify({
+                "success": False,
+                "message": "Post not found."
+            }), 404
+
+        cur.execute(
+            """
+            INSERT INTO public.nc_saved_posts (user_id, post_id)
+            SELECT %s, %s
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM public.nc_saved_posts
+                WHERE user_id = %s AND post_id = %s
+            )
+            """,
+            (user_id, post_id, user_id, post_id)
+        )
+
+        db.commit()
+
+        return jsonify({
+            "success": True,
+            "saved": True,
+            "message": "Post saved successfully."
+        })
+
+    except Exception:
+        db.rollback()
+        app.logger.exception("Failed to save post")
+
+        return jsonify({
+            "success": False,
+            "message": "Unable to save post."
+        }), 500
+
+    finally:
+        cur.close()
+
+
+# UNSAVE A POST
+@app.delete("/nc/posts/<int:post_id>/save")
+def nc_unsave_post(post_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return jsonify({
+            "success": False,
+            "message": "Please log in."
+        }), 401
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        cur.execute(
+            """
+            DELETE FROM public.nc_saved_posts
+            WHERE user_id = %s
+              AND post_id = %s
+            """,
+            (user_id, post_id)
+        )
+
+        db.commit()
+
+        return jsonify({
+            "success": True,
+            "saved": False,
+            "message": "Post removed from saved items."
+        })
+
+    except Exception:
+        db.rollback()
+        app.logger.exception("Failed to unsave post")
+
+        return jsonify({
+            "success": False,
+            "message": "Unable to remove saved post."
+        }), 500
+
+    finally:
+        cur.close()
+
+
+# Feature Notification  (Oct 29, 2026)
 def create_nc_notification(
     cur,
     recipient_user_id,
@@ -1603,7 +3517,637 @@ def _nc_fetch_notifications(cur, user_id, limit=100):
     return notifications, (unread_row["unread_count"] if unread_row else 0)
 
 
-@app.get("/nodigo-circles/notifications")
+# POST COMMENTS API (Date Added: Nov 16, 2026)
+def _nc_comment_to_json(comment):
+    """Convert a database comment row into a JSON-safe dictionary."""
+    created_at = comment.get("created_at")
+    edited_at = comment.get("edited_at")
+
+    return {
+        "id": comment["id"],
+        "post_id": comment["post_id"],
+        "user_id": comment["user_id"],
+        "content": comment["content"],
+        "display_name": comment["display_name"],
+        "username": comment["username"],
+        "profile_url": url_for(
+            "nc_profile_details",
+            username=comment["username"],
+        ),
+        "created_at": created_at.isoformat() if created_at else None,
+        "edited_at": edited_at.isoformat() if edited_at else None,
+        "is_edited": edited_at is not None,
+    }
+
+
+def _nc_get_comment_by_id(cur, comment_id):
+    """Fetch one comment together with its author's profile information."""
+    cur.execute(
+        """
+        SELECT
+            c.id,
+            c.post_id,
+            c.user_id,
+            c.content,
+            c.created_at,
+            c.edited_at,
+            COALESCE(
+                NULLIF(BTRIM(u.display_name), ''),
+                u.username
+            ) AS display_name,
+            u.username
+        FROM public.nc_post_comments c
+        JOIN public.users u ON u.id = c.user_id
+        WHERE c.id = %s
+        """,
+        (comment_id,),
+    )
+    return cur.fetchone()
+
+
+# GET COMMENTS FOR A POST
+@app.get("/nc/posts/<int:post_id>/comments")
+def nc_get_post_comments(post_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Please log in to view comments.",
+                }
+            ),
+            401,
+        )
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        # Confirm that the original post exists.
+        cur.execute(
+            """
+            SELECT id
+            FROM public.nc_posts
+            WHERE id = %s
+            """,
+            (post_id,),
+        )
+
+        if cur.fetchone() is None:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "This post could not be found.",
+                    }
+                ),
+                404,
+            )
+
+        # Load comments in chronological order.
+        cur.execute(
+            """
+            SELECT
+                c.id,
+                c.post_id,
+                c.user_id,
+                c.content,
+                c.created_at,
+                c.edited_at,
+                COALESCE(
+                    NULLIF(BTRIM(u.display_name), ''),
+                    u.username
+                ) AS display_name,
+                u.username
+            FROM public.nc_post_comments c
+            JOIN public.users u ON u.id = c.user_id
+            WHERE c.post_id = %s
+            ORDER BY c.created_at ASC, c.id ASC
+            """,
+            (post_id,),
+        )
+
+        comments = [_nc_comment_to_json(row) for row in cur.fetchall()]
+
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "comments": comments,
+                    "count": len(comments),
+                    "current_user_id": user_id,
+                }
+            ),
+            200,
+        )
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to load comments for post %s",
+            post_id,
+        )
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Unable to load comments right now.",
+                }
+            ),
+            500,
+        )
+
+    finally:
+        cur.close()
+
+
+# ADD A COMMENT
+@app.post("/nc/posts/<int:post_id>/comments")
+def nc_add_post_comment(post_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Please log in to comment.",
+                }
+            ),
+            401,
+        )
+
+    data = request.get_json(silent=True) or {}
+    content = data.get("content", "")
+
+    if not isinstance(content, str):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Invalid comment content.",
+                }
+            ),
+            400,
+        )
+
+    content = content.strip()
+
+    if not content:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Write something before submitting.",
+                }
+            ),
+            400,
+        )
+
+    if len(content) > NC_POST_COMMENT_MAX_LENGTH:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": (
+                        f"Comments cannot exceed "
+                        f"{NC_POST_COMMENT_MAX_LENGTH} characters."
+                    ),
+                }
+            ),
+            400,
+        )
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        # Get the original post owner. Comments on a shared post
+        # are attached to this original post.
+        cur.execute(
+            """
+            SELECT id, user_id
+            FROM public.nc_posts
+            WHERE id = %s
+            """,
+            (post_id,),
+        )
+        post = cur.fetchone()
+
+        if post is None:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "This post is no longer available.",
+                    }
+                ),
+                404,
+            )
+
+        # Insert the comment.
+        cur.execute(
+            """
+            INSERT INTO public.nc_post_comments
+                (post_id, user_id, content)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (post_id, user_id, content),
+        )
+
+        inserted = cur.fetchone()
+
+        if inserted is None:
+            db.rollback()
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "The comment could not be saved.",
+                    }
+                ),
+                500,
+            )
+
+        comment_id = inserted["id"]
+
+        # Get the new comment author's display name.
+        cur.execute(
+            """
+            SELECT COALESCE(
+                NULLIF(BTRIM(display_name), ''),
+                username
+            ) AS display_name
+            FROM public.users
+            WHERE id = %s
+            """,
+            (user_id,),
+        )
+        actor = cur.fetchone()
+
+        actor_name = (
+            actor["display_name"] if actor and actor["display_name"] else "Someone"
+        )
+
+        # Notify the original post owner.
+        # The notification helper automatically skips self-notifications.
+        excerpt = content.replace("\n", " ").strip()
+        if len(excerpt) > 120:
+            excerpt = excerpt[:117] + "..."
+
+        create_nc_notification(
+            cur,
+            recipient_user_id=post["user_id"],
+            actor_user_id=user_id,
+            notification_type="post_comment",
+            title="Someone commented on your post",
+            message=f"{actor_name}: {excerpt}",
+            target_url=url_for(
+                "nc_post_detail",
+                post_id=post_id,
+            ),
+        )
+
+        # Return the saved comment with author information.
+        comment = _nc_get_comment_by_id(cur, comment_id)
+
+        # Commit the comment and notification together.
+        db.commit()
+
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "message": "Your comment was added.",
+                    "comment": _nc_comment_to_json(comment),
+                }
+            ),
+            201,
+        )
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to add comment to post %s",
+            post_id,
+        )
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Unable to add your comment right now.",
+                }
+            ),
+            500,
+        )
+
+    finally:
+        cur.close()
+
+
+# EDIT YOUR OWN COMMENT
+@app.patch("/nc/comments/<int:comment_id>")
+def nc_edit_post_comment(comment_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Please log in to edit comments.",
+                }
+            ),
+            401,
+        )
+
+    data = request.get_json(silent=True) or {}
+    content = data.get("content", "")
+
+    if not isinstance(content, str):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Invalid comment content.",
+                }
+            ),
+            400,
+        )
+
+    content = content.strip()
+
+    if not content:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "A comment cannot be empty.",
+                }
+            ),
+            400,
+        )
+
+    if len(content) > NC_POST_COMMENT_MAX_LENGTH:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": (
+                        f"Comments cannot exceed "
+                        f"{NC_POST_COMMENT_MAX_LENGTH} characters."
+                    ),
+                }
+            ),
+            400,
+        )
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        # Lock the comment and verify ownership.
+        cur.execute(
+            """
+            SELECT id, user_id
+            FROM public.nc_post_comments
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (comment_id,),
+        )
+        existing = cur.fetchone()
+
+        if existing is None:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "This comment no longer exists.",
+                    }
+                ),
+                404,
+            )
+
+        if existing["user_id"] != user_id:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "You can only edit your own comments.",
+                    }
+                ),
+                403,
+            )
+
+        cur.execute(
+            """
+            UPDATE public.nc_post_comments
+            SET
+                content = %s,
+                edited_at = NOW()
+            WHERE id = %s
+            """,
+            (content, comment_id),
+        )
+
+        comment = _nc_get_comment_by_id(cur, comment_id)
+
+        db.commit()
+
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "message": "Your comment was updated.",
+                    "comment": _nc_comment_to_json(comment),
+                }
+            ),
+            200,
+        )
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to edit comment %s",
+            comment_id,
+        )
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Unable to update your comment right now.",
+                }
+            ),
+            500,
+        )
+
+    finally:
+        cur.close()
+
+
+# DELETE YOUR OWN COMMENT
+@app.delete("/nc/comments/<int:comment_id>")
+def nc_delete_post_comment(comment_id):
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Please log in to delete comments.",
+                }
+            ),
+            401,
+        )
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        # Lock the comment and verify ownership.
+        cur.execute(
+            """
+            SELECT id, user_id
+            FROM public.nc_post_comments
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (comment_id,),
+        )
+        existing = cur.fetchone()
+
+        if existing is None:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "This comment no longer exists.",
+                    }
+                ),
+                404,
+            )
+
+        if existing["user_id"] != user_id:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "You can only delete your own comments.",
+                    }
+                ),
+                403,
+            )
+
+        cur.execute(
+            """
+            DELETE FROM public.nc_post_comments
+            WHERE id = %s
+            """,
+            (comment_id,),
+        )
+
+        db.commit()
+
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "message": "Your comment was deleted.",
+                    "comment_id": comment_id,
+                }
+            ),
+            200,
+        )
+
+    except Exception:
+        db.rollback()
+        app.logger.exception(
+            "Failed to delete comment %s",
+            comment_id,
+        )
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Unable to delete your comment right now.",
+                }
+            ),
+            500,
+        )
+
+    finally:
+        cur.close()
+
+
+@app.get("/nc/comments/counts")
+def nc_get_comment_counts():
+    """Return current comment counts for multiple feed posts."""
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return jsonify({"error": "Authentication required."}), 401
+
+    raw_ids = request.args.get("post_ids", "")
+    post_ids = []
+
+    try:
+        for value in raw_ids.split(","):
+            value = value.strip()
+
+            if value.isdigit():
+                post_id = int(value)
+
+                if post_id > 0 and post_id not in post_ids:
+                    post_ids.append(post_id)
+
+            if len(post_ids) >= 100:
+                break
+
+        if not post_ids:
+            return jsonify({"counts": {}})
+
+        db = get_db()
+        cur = db.cursor()
+
+        try:
+            cur.execute(
+                """
+                SELECT
+                    p.id AS post_id,
+                    COUNT(c.id)::integer AS comment_count
+                FROM public.nc_posts AS p
+                LEFT JOIN public.nc_post_comments AS c
+                    ON c.post_id = p.id
+                WHERE p.id = ANY(%s)
+                GROUP BY p.id
+                """,
+                (post_ids,),
+            )
+
+            rows = cur.fetchall()
+
+            counts = {
+                str(row["post_id"]): int(row["comment_count"] or 0) for row in rows
+            }
+
+            return jsonify({"counts": counts})
+
+        finally:
+            cur.close()
+
+    except Exception:
+        db.rollback()
+        app.logger.exception("Failed to retrieve live comment counts")
+        return jsonify({"error": "Unable to retrieve comment counts."}), 500
+
+
+# End
+@app.get("/nc/notifications")
 def nc_notifications_page():
     user_id = session.get("user_id")
     if user_id is None:
@@ -1628,8 +4172,7 @@ def nc_notifications_page():
         cur.close()
 
 
-
-@app.get("/nodigo-circles/notifications/<int:notification_id>/open")
+@app.get("/nc/notifications/<int:notification_id>/open")
 def nc_notification_open(notification_id):
     user_id = session.get("user_id")
 
@@ -1674,16 +4217,14 @@ def nc_notification_open(notification_id):
 
     except Exception:
         db.rollback()
-        app.logger.exception(
-            "Failed to open notification %s", notification_id
-        )
+        app.logger.exception("Failed to open notification %s", notification_id)
         raise
 
     finally:
         cur.close()
 
 
-@app.post("/nodigo-circles/notifications/<int:notification_id>/read")
+@app.post("/nc/notifications/<int:notification_id>/read")
 def nc_notification_mark_read(notification_id):
     user_id = session.get("user_id")
     if user_id is None:
@@ -1710,7 +4251,7 @@ def nc_notification_mark_read(notification_id):
         cur.close()
 
 
-@app.post("/nodigo-circles/notifications/read-all")
+@app.post("/nc/notifications/read-all")
 def nc_notifications_mark_all_read():
     user_id = session.get("user_id")
     if user_id is None:
@@ -1736,22 +4277,61 @@ def nc_notifications_mark_all_read():
         raise
     finally:
         cur.close()
-#End of Feature Notification Clank Clank (Oct 29, 2026)
 
-#Dynamically Notification count processor Oct 29, 2026
+
+# End of Feature Notification Clank Clank (Oct 29, 2026)
+
+# Dynamically Notification count processor Oct 29, 2026
 
 # Global notification badge count (all Nodigo Circles pages)
+# Date Updated: Nov 15, 2026
 @app.context_processor
 def inject_nc_notification_unread_count():
+    """Expose recent notifications and unread count to every Nodigo page."""
+
     user_id = session.get("user_id")
 
+    defaults = {
+        "notification_unread_count": 0,
+        "recent_notifications": [],
+    }
+
     if user_id is None:
-        return {"notification_unread_count": 0}
+        return defaults
 
     db = get_db()
     cur = db.cursor()
 
     try:
+        # Load the latest three notifications for the signed-in user.
+        cur.execute(
+            """
+            SELECT
+                n.id,
+                n.notification_type,
+                n.title,
+                n.message,
+                n.target_url,
+                n.is_read,
+                n.created_at,
+                COALESCE(
+                    NULLIF(BTRIM(actor.display_name), ''),
+                    actor.username
+                ) AS actor_display_name,
+                actor.username AS actor_username
+            FROM public.nc_notifications AS n
+            LEFT JOIN public.users AS actor
+                ON actor.id = n.actor_user_id
+            WHERE n.recipient_user_id = %s
+            ORDER BY n.created_at DESC, n.id DESC
+            LIMIT 5
+            """,
+            (user_id,),
+        )
+
+        recent_notifications = cur.fetchall()
+
+        # Get the unread notification count.
         cur.execute(
             """
             SELECT COUNT(*)::integer AS unread_count
@@ -1765,25 +4345,23 @@ def inject_nc_notification_unread_count():
         row = cur.fetchone()
 
         return {
-            "notification_unread_count": (
-                row["unread_count"] if row else 0
-            )
+            "recent_notifications": recent_notifications,
+            "notification_unread_count": (row["unread_count"] if row else 0),
         }
 
     except Exception:
         db.rollback()
-        app.logger.exception(
-            "Failed to load the global notification badge count"
-        )
-        return {"notification_unread_count": 0}
+        app.logger.exception("Failed to load global Nodigo Circles notifications")
+        return defaults
 
     finally:
         cur.close()
 
-#Adding read counts live Oct 29, 2026
+
+# Adding read counts live Oct 29, 2026
 
 # Get the current user's unread notification count for JavaScript (Oct 29, 2026)
-@app.get("/nodigo-circles/notifications/unread-count")
+@app.get("/nc/notifications/unread-count")
 def nc_notifications_unread_count():
     user_id = session.get("user_id")
 
@@ -1806,22 +4384,19 @@ def nc_notifications_unread_count():
 
         row = cur.fetchone()
 
-        return jsonify({
-            "unread_count": int(row["unread_count"]) if row else 0
-        })
+        return jsonify({"unread_count": int(row["unread_count"]) if row else 0})
 
     except Exception:
         db.rollback()
-        app.logger.exception(
-            "Failed to retrieve unread notification count"
-        )
+        app.logger.exception("Failed to retrieve unread notification count")
         return jsonify({"error": "Unable to retrieve notification count"}), 500
 
     finally:
         cur.close()
 
 
-#Private Conversation Messages Feature (Date Added: Oct 31, 2026)
+# Private Conversation Messages Feature (Date Added: Oct 31, 2026)
+
 
 def _nc_dm_list_conversations(cur, user_id, limit=30):
     """Return latest private conversations, including each peer's presence."""
@@ -1928,7 +4503,7 @@ def inject_nc_messages_sidebar_data():
         cur.close()
 
 
-@app.get("/nodigo-circles/messages")
+@app.get("/nc/messages")
 def nc_messages_page():
     """Show the inbox and recent direct conversations."""
     user_id = session.get("user_id")
@@ -1955,7 +4530,7 @@ def nc_messages_page():
         cur.close()
 
 
-@app.post("/nodigo-circles/messages/start")
+@app.post("/nc/messages/start")
 def nc_messages_start():
     """Create or reuse a private conversation by the recipient's username."""
     user_id = session.get("user_id")
@@ -2034,7 +4609,7 @@ def nc_messages_start():
         cur.close()
 
 
-@app.get("/nodigo-circles/messages/<int:conversation_id>")
+@app.get("/nc/messages/<int:conversation_id>")
 def nc_messages_conversation(conversation_id):
     """Open a conversation after confirming the current user belongs to it."""
     user_id = session.get("user_id")
@@ -2092,12 +4667,12 @@ def nc_messages_conversation(conversation_id):
             (conversation_id, user_id),
         )
         db.commit()
-        
+
         try:
             _nc_dm_emit_sidebar_update(cur, [user_id])
         except Exception:
             app.logger.exception("Could not push Nodigo DM read-state update")
-            
+
         cur.execute(
             """
             SELECT id, conversation_id, sender_user_id,
@@ -2139,7 +4714,7 @@ def nc_messages_conversation(conversation_id):
         cur.close()
 
 
-@app.get("/nodigo-circles/messages/<int:conversation_id>/history")
+@app.get("/nc/messages/<int:conversation_id>/history")
 def nc_messages_history(conversation_id):
     user_id = session.get("user_id")
     if user_id is None:
@@ -2162,8 +4737,8 @@ def nc_messages_history(conversation_id):
             UPDATE public.nc_dm_messages
             SET read_at = CURRENT_TIMESTAMP
             WHERE conversation_id = %s
-              AND recipient_user_id = %s
-              AND read_at IS NULL
+            AND recipient_user_id = %s
+            AND read_at IS NULL
             """,
             (conversation_id, user_id),
         )
@@ -2213,7 +4788,7 @@ def nc_messages_history(conversation_id):
         cur.close()
 
 
-@app.post("/nodigo-circles/messages/<int:conversation_id>/send")
+@app.post("/nc/messages/<int:conversation_id>/send")
 def nc_messages_send(conversation_id):
     """Save a private message, then push it and fresh sidebar data live."""
     user_id = session.get("user_id")
@@ -2295,7 +4870,7 @@ def nc_messages_send(conversation_id):
         cur.close()
 
 
-@app.get("/nodigo-circles/messages/unread-count")
+@app.get("/nc/messages/unread-count")
 def nc_messages_unread_count():
     """Unread DM count endpoint for the shared sidebar badge."""
     user_id = session.get("user_id")
@@ -2312,12 +4887,13 @@ def nc_messages_unread_count():
         return jsonify({"error": "Unable to retrieve unread count."}), 500
     finally:
         cur.close()
-        
-        
+
+
 def _nc_dm_socket_room(conversation_id):
     return f"nc_dm_{int(conversation_id)}"
 
-#Direct Message SocketIO Handler (Date added: Oct 31, 2026)
+
+# Direct Message SocketIO Handler (Date added: Oct 31, 2026)
 @socketio.on("nc_dm_sidebar_join")
 def handle_nc_dm_sidebar_join(_data=None):
     """Join the current user's private room for site-wide live sidebar updates."""
@@ -2405,9 +4981,7 @@ def handle_nc_dm_typing(data):
             return
 
         display_name = (
-            session.get("display_name")
-            or session.get("username")
-            or "A member"
+            session.get("display_name") or session.get("username") or "A member"
         )
         socketio.emit(
             "nc_dm_peer_typing",
@@ -2426,25 +5000,30 @@ def handle_nc_dm_typing(data):
             conversation_id,
         )
 
+
 def _nc_dm_serialize_conversations(rows):
     """Convert RealDictCursor rows to browser-safe conversation objects."""
     conversations = []
     for row in rows:
         conversation_id = int(row["conversation_id"])
         last_sender = row.get("last_sender_user_id")
-        conversations.append({
-            "conversation_id": conversation_id,
-            "peer_user_id": int(row["peer_user_id"]),
-            "peer_username": row["peer_username"],
-            "peer_display_name": row["peer_display_name"],
-            "last_message_text": row.get("last_message_text") or "",
-            "last_sender_user_id": int(last_sender) if last_sender is not None else None,
-            "unread_count": int(row.get("unread_count") or 0),
-            "url": url_for(
-                "nc_messages_conversation",
-                conversation_id=conversation_id,
-            ),
-        })
+        conversations.append(
+            {
+                "conversation_id": conversation_id,
+                "peer_user_id": int(row["peer_user_id"]),
+                "peer_username": row["peer_username"],
+                "peer_display_name": row["peer_display_name"],
+                "last_message_text": row.get("last_message_text") or "",
+                "last_sender_user_id": int(last_sender)
+                if last_sender is not None
+                else None,
+                "unread_count": int(row.get("unread_count") or 0),
+                "url": url_for(
+                    "nc_messages_conversation",
+                    conversation_id=conversation_id,
+                ),
+            }
+        )
     return conversations
 
 
@@ -2479,7 +5058,7 @@ def _nc_dm_emit_sidebar_update(cur, user_ids):
             )
 
 
-@app.get("/nodigo-circles/messages/sidebar-data")
+@app.get("/nc/messages/sidebar-data")
 def nc_messages_sidebar_data():
     """Initial/recovery snapshot used by the shared site-wide sidebar."""
     user_id = session.get("user_id")
@@ -2490,7 +5069,9 @@ def nc_messages_sidebar_data():
     cur = db.cursor()
     try:
         include_inbox = request.args.get("include_inbox") == "1"
-        return jsonify(_nc_dm_sidebar_payload(cur, user_id, include_inbox=include_inbox))
+        return jsonify(
+            _nc_dm_sidebar_payload(cur, user_id, include_inbox=include_inbox)
+        )
     except Exception:
         db.rollback()
         app.logger.exception("Failed to load live Nodigo DM sidebar data")
@@ -2498,8 +5079,9 @@ def nc_messages_sidebar_data():
     finally:
         cur.close()
 
-#Message Filter User Feature Date Added (Nov 2, 2026)
-@app.get("/nodigo-circles/messages/search-people")
+
+# Message Filter User Feature Date Added (Nov 2, 2026)
+@app.get("/nc/messages/search-people")
 def nc_messages_search_people():
     """Search registered members by display name or username for direct messages."""
     user_id = session.get("user_id")
@@ -2547,24 +5129,27 @@ def nc_messages_search_people():
             (user_id, pattern, pattern, query, query),
         )
         rows = cur.fetchall()
-        return jsonify({
-            "results": [
-                {
-                    "username": row["username"],
-                    "display_name": row["display_name"],
-                    "is_online": bool(row["is_online"]),
-                }
-                for row in rows
-            ]
-        })
+        return jsonify(
+            {
+                "results": [
+                    {
+                        "username": row["username"],
+                        "display_name": row["display_name"],
+                        "is_online": bool(row["is_online"]),
+                    }
+                    for row in rows
+                ]
+            }
+        )
     except Exception:
         db.rollback()
         app.logger.exception("Nodigo Messages member search failed for %r", query)
         return jsonify({"error": "Unable to search members right now."}), 500
     finally:
         cur.close()
-        
-@app.get("/nodigo-circles/messages/presence")
+
+
+@app.get("/nc/messages/presence")
 def nc_messages_presence():
     user_id = session.get("user_id")
     if user_id is None:
@@ -2612,21 +5197,36 @@ def nc_messages_presence():
             (user_id, conversation_ids, user_id, user_id),
         )
         rows = cur.fetchall()
-        return jsonify({
-            "presence": [
-                {
-                    "conversation_id": int(row["conversation_id"]),
-                    "is_online": bool(row["is_online"]),
-                }
-                for row in rows
-            ]
-        })
+        return jsonify(
+            {
+                "presence": [
+                    {
+                        "conversation_id": int(row["conversation_id"]),
+                        "is_online": bool(row["is_online"]),
+                    }
+                    for row in rows
+                ]
+            }
+        )
     except Exception:
         db.rollback()
         app.logger.exception("Failed to refresh Nodigo DM peer presence")
         return jsonify({"error": "Unable to retrieve member presence."}), 500
     finally:
         cur.close()
+
+
+# db closed fix lock
+@app.teardown_appcontext
+def close_db(exception=None):
+    db = g.pop("db", None)
+
+    if db is not None:
+        if exception is not None:
+            db.rollback()
+
+        db.close()
+
 
 # Start the Flask-SocketIO server
 if __name__ == "__main__":

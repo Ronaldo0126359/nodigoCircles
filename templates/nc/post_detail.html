@@ -14,7 +14,7 @@
                         {{ post.post_type|title }}
                     </span>
                 </div>
-                <div class="post-time"> @{{ post.username }} {% if post.created_at %} · {{ post.created_at.strftime('%b %d, %Y at %I:%M %p') }} {% endif %} </div>
+                <div class="post-time"> @{{ post.username }} {% if post.created_at %} · {{ post.created_at|user_datetime  }}{% endif %} </div>
             </div>
         </div>
         <div class="post-copy" style="white-space:pre-wrap; overflow-wrap:anywhere; margin:20px 0;">

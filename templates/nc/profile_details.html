@@ -1,180 +1,2268 @@
-{% extends 'nc/base.html' %}
-{% set active_page = 'profile' %}
-{% block title %}{{ profile_user.display_name }} (@{{ profile_user.username }}){% endblock %}
+{% extends 'nc/base.html' %} {% set active_page = 'profile' %} {% block title %} {{ profile_user.display_name }} (@{{ profile_user.username }}) {% endblock %} {% block head %} <style>
+    .nc-profile-page {
+        display: grid;
+        gap: 16px;
+    }
 
-{% block head %}
-<style>
-  .nc-profile-page { display: grid; gap: 16px; }
-  .nc-profile-hero { overflow: hidden; padding: 0; }
-  .nc-profile-cover { height: 150px; position: relative; overflow: hidden; background: radial-gradient(circle at 80% 15%, #ffe2a1 0 7%, transparent 7.5%), radial-gradient(circle at 68% 48%, #b9f1df 0 12%, transparent 12.5%), linear-gradient(125deg, #4a3479, #9b80d7 54%, #e9a0b4); }
-  .nc-profile-cover::after { content: '✦'; position: absolute; right: 18%; top: 22%; color: rgba(255,255,255,.75); font-size: 28px; }
-  .nc-profile-hero-body { padding: 0 22px 22px; }
-  .nc-profile-hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: -42px; position: relative; }
-  .nc-profile-avatar { display: inline-flex; align-items: center; justify-content: center; width: 86px; height: 86px; flex: 0 0 86px; border: 5px solid #fff; border-radius: 26px; background: linear-gradient(135deg, #8b66d5, #b99af6); color: #fff; font-size: 29px; font-weight: 800; box-shadow: 0 8px 22px rgba(54,37,82,.16); }
-  .nc-profile-presence { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 7px 11px; margin-bottom: 8px; font-size: 12px; font-weight: 650; white-space: nowrap; }
-  .nc-profile-presence::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-  .nc-profile-presence.online { background: #e5fbef; color: #18794e; }
-  .nc-profile-presence.offline { background: #f0edf3; color: #766d80; }
-  .nc-profile-heading { margin-top: 13px; }
-  .nc-profile-heading h1 { margin: 0; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.035em; overflow-wrap: anywhere; }
-  .nc-profile-handle { margin-top: 4px; color: var(--muted, #81788f); font-size: 13px; }
-  .nc-profile-bio { margin: 13px 0 0; max-width: 66ch; color: var(--text, #41334f); font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .nc-profile-empty-bio { color: var(--muted, #81788f); font-style: italic; }
-  .nc-profile-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .nc-profile-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #ded4ea; border-radius: 11px; padding: 9px 13px; background: #fff; color: #5e477a; font: inherit; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; }
-  .nc-profile-button.primary { color: white; border-color: #7957b9; background: #7957b9; }
-  .nc-profile-button:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(47,34,69,.09); }
-  .nc-profile-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .nc-profile-metric { padding: 17px; text-align: center; }
-  .nc-profile-metric strong { display: block; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
-  .nc-profile-metric span { display: block; margin-top: 5px; color: var(--muted, #81788f); font-size: 11px; }
-  .nc-profile-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-  .nc-profile-section-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
-  .nc-profile-section-heading small { color: var(--muted, #81788f); }
-  .nc-profile-post { padding: 17px; }
-  .nc-profile-post + .nc-profile-post { margin-top: 11px; }
-  .nc-profile-post-top { display: flex; align-items: center; gap: 10px; }
-  .nc-profile-post-avatar { width: 38px; height: 38px; display: inline-flex; flex: 0 0 38px; align-items: center; justify-content: center; border-radius: 13px; color: #fff; background: linear-gradient(135deg, #8b66d5, #b99af6); font-size: 12px; font-weight: 800; }
-  .nc-profile-post-person { display: grid; gap: 3px; min-width: 0; }
-  .nc-profile-post-person strong { font-size: 13px; }
-  .nc-profile-post-person small { color: var(--muted, #81788f); font-size: 11px; }
-  .nc-profile-post-type { margin-left: auto; border-radius: 999px; padding: 5px 8px; background: #f4f0fa; color: #715492; font-size: 10px; white-space: nowrap; }
-  .nc-profile-post-copy { margin-top: 13px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .nc-profile-empty { padding: 30px 20px; text-align: center; }
-  .nc-profile-empty .empty-symbol { display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border-radius: 15px; background: #f3eef9; color: #8a6db5; font-size: 22px; }
-  .nc-profile-empty h3 { margin: 12px 0 6px; font-size: 16px; }
-  .nc-profile-empty p { max-width: 45ch; margin: 0 auto 14px; color: var(--muted, #81788f); font-size: 12px; line-height: 1.6; }
-  .nc-profile-project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .nc-profile-project { padding: 15px; min-width: 0; }
-  .nc-profile-project h3 { margin: 0 0 7px; font-size: 14px; overflow-wrap: anywhere; }
-  .nc-profile-project p { margin: 0; color: var(--muted, #81788f); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .nc-profile-project small { display: block; margin-top: 10px; color: var(--muted, #81788f); font-size: 10px; }
-  .nc-profile-flashes { display: grid; gap: 8px; }
-  .nc-profile-flash { padding: 11px 13px; border-radius: 12px; border-left: 4px solid #8b71d5; background: var(--card, white); font-size: 12px; }
-  .nc-profile-flash.success { border-left-color: #36a977; }
-  .nc-profile-flash.error { border-left-color: #d95757; }
-  @media (max-width: 600px) {
-    .nc-profile-cover { height: 118px; }
-    .nc-profile-hero-body { padding: 0 15px 17px; }
-    .nc-profile-hero-row { align-items: flex-end; }
-    .nc-profile-avatar { width: 72px; height: 72px; flex-basis: 72px; border-radius: 22px; font-size: 24px; }
-    .nc-profile-presence { font-size: 10px; padding: 6px 8px; }
-    .nc-profile-metrics { gap: 7px; }
-    .nc-profile-metric { padding: 13px 8px; }
-    .nc-profile-metric strong { font-size: 21px; }
-    .nc-profile-project-grid { grid-template-columns: 1fr; }
-  }
-</style>
-{% endblock %}
+    /* PROFILE HEADER */
+    .nc-profile-hero {
+        overflow: hidden;
+        padding: 0;
+    }
 
-{% block content %}
-<div class="nc-profile-page">
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-      <div class="nc-profile-flashes" role="status" aria-live="polite">
-        {% for category, message in messages %}
-          <div class="nc-profile-flash {{ category if category in ['success', 'error'] else '' }}">{{ message }}</div>
-        {% endfor %}
-      </div>
-    {% endif %}
-  {% endwith %}
+    .nc-profile-cover {
+        height: 150px;
+        position: relative;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 80% 15%, #ffe2a1 0 7%, transparent 7.5%),
+            radial-gradient(circle at 68% 48%, #b9f1df 0 12%, transparent 12.5%),
+            linear-gradient(125deg, #4a3479, #9b80d7 54%, #e9a0b4);
+    }
 
-  <section class="card nc-profile-hero">
-    <div class="nc-profile-cover" aria-hidden="true"></div>
-    <div class="nc-profile-hero-body">
-      <div class="nc-profile-hero-row">
-        <span class="nc-profile-avatar" aria-label="{{ profile_initials }} avatar">{{ profile_initials }}</span>
-        <span class="nc-profile-presence {{ 'online' if profile_is_online else 'offline' }}" role="status">
-          {{ 'Online' if profile_is_online else 'Offline' }}
-        </span>
-      </div>
-      <div class="nc-profile-heading">
-        <h1>{{ profile_user.display_name }}</h1>
-        <div class="nc-profile-handle">@{{ profile_user.username }}</div>
-      </div>
-      {% if profile_user.introduction %}
-        <p class="nc-profile-bio">{{ profile_user.introduction }}</p>
-      {% else %}
-        <p class="nc-profile-bio nc-profile-empty-bio">{{ 'You have not added an introduction yet.' if is_own_profile else 'This member has not added an introduction yet.' }}</p>
-      {% endif %}
-      <div class="nc-profile-actions" style="margin-top: 16px;">
-        {% if is_own_profile %}
-          <button type="button" class="nc-profile-button primary" data-nc-open-sidebar-intro>Edit introduction</button>
-          <a class="nc-profile-button" href="{{ url_for('nodigocircles_home_feed') }}">Home feed</a>
-        {% else %}
-          <a class="nc-profile-button" href="{{ url_for('nodigocircles_home_feed') }}">← Back to community</a>
-        {% endif %}
-      </div>
-    </div>
-  </section>
+    .nc-profile-cover::after {
+        content: '✦';
+        position: absolute;
+        right: 18%;
+        top: 22%;
+        color: rgba(255, 255, 255, .75);
+        font-size: 28px;
+    }
 
-  <section class="nc-profile-metrics" aria-label="Profile statistics">
-    <div class="card nc-profile-metric"><strong>{{ profile_friend_count }}</strong><span>Friends</span></div>
-    <div class="card nc-profile-metric"><strong>{{ profile_project_count }}</strong><span>Projects</span></div>
-    <div class="card nc-profile-metric"><strong>{{ profile_post_count }}</strong><span>Posts</span></div>
-  </section>
+    .nc-profile-hero-body {
+        padding: 0 22px 22px;
+    }
 
-  {% if profile_projects %}
-  <section>
-    <div class="nc-profile-section-heading"><h2>Projects</h2><small>{{ profile_project_count }} total</small></div>
-    <div class="nc-profile-project-grid">
-      {% for project in profile_projects %}
-        <article class="card nc-profile-project">
-          <h3>{{ project.title }}</h3>
-          <p>{{ project.description or 'No project description yet.' }}</p>
-          {% if project.created_at %}<small>Started {{ project.created_at.strftime('%b %d, %Y') }}</small>{% endif %}
-        </article>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
+    .nc-profile-hero-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: -42px;
+        position: relative;
+    }
 
-  <section>
-    <div class="nc-profile-section-heading">
-      <h2>{{ 'Your posts' if is_own_profile else 'Posts' }}</h2>
-      <small>{{ profile_post_count }} total</small>
-    </div>
-    {% if profile_posts %}
-      {% for post in profile_posts %}
-        <article class="card nc-profile-post">
-          <div class="nc-profile-post-top">
-            <span class="nc-profile-post-avatar">{{ profile_initials }}</span>
-            <div class="nc-profile-post-person">
-              <strong>{{ profile_user.display_name }}</strong>
-              <small>@{{ profile_user.username }} · {{ post.created_at.strftime('%b %d, %Y at %I:%M %p') }}</small>
+    .nc-profile-avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 86px;
+        height: 86px;
+        flex: 0 0 86px;
+        border: 5px solid #fff;
+        border-radius: 26px;
+        background: linear-gradient(135deg, #8b66d5, #b99af6);
+        color: #fff;
+        font-size: 29px;
+        font-weight: 800;
+        box-shadow: 0 8px 22px rgba(54, 37, 82, .16);
+    }
+
+    .nc-profile-presence {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border-radius: 999px;
+        padding: 7px 11px;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+
+    .nc-profile-presence::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    .nc-profile-presence.online {
+        background: #e5fbef;
+        color: #18794e;
+    }
+
+    .nc-profile-presence.offline {
+        background: #f0edf3;
+        color: #766d80;
+    }
+
+    .nc-profile-heading {
+        margin-top: 13px;
+    }
+
+    .nc-profile-heading h1 {
+        margin: 0;
+        font-size: clamp(23px, 3vw, 30px);
+        letter-spacing: -.035em;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-profile-handle {
+        margin-top: 4px;
+        color: var(--muted, #81788f);
+        font-size: 13px;
+    }
+
+    .nc-profile-bio {
+        margin: 13px 0 0;
+        max-width: 66ch;
+        color: var(--text, #41334f);
+        font-size: 14px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-profile-empty-bio {
+        color: var(--muted, #81788f);
+        font-style: italic;
+    }
+
+    .nc-profile-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .nc-profile-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #ded4ea;
+        border-radius: 11px;
+        padding: 9px 13px;
+        background: #fff;
+        color: #5e477a;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .nc-profile-button.primary {
+        color: white;
+        border-color: #7957b9;
+        background: #7957b9;
+    }
+
+    .nc-profile-button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 5px 14px rgba(47, 34, 69, .09);
+    }
+
+    /* PROFILE METRICS */
+    .nc-profile-metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .nc-profile-metric {
+        min-width: 0;
+        min-height: 112px;
+        padding: 17px 14px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--line, #e6dff0);
+        border-radius: 17px;
+        background: var(--card, #fff);
+    }
+
+    .nc-profile-metric strong {
+        display: block;
+        font-size: 27px;
+        line-height: 1.15;
+        font-weight: 850;
+        font-variant-numeric: tabular-nums;
+        color: var(--text, #30263e);
+    }
+
+    .nc-profile-metric span {
+        display: block;
+        margin-top: 7px;
+        color: var(--muted, #81788f);
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    /* FRIENDS CARD */
+    .nc-profile-friend-metric {
+        position: relative;
+        overflow: hidden;
+        text-decoration: none;
+        color: inherit;
+        border: 1px solid rgba(121, 87, 185, .23);
+        background:
+            radial-gradient(circle at 100% 0%,
+                rgba(151, 113, 224, .15),
+                transparent 48%),
+            var(--card, #fff);
+        box-shadow: 0 5px 16px rgba(91, 57, 145, .07);
+        transition:
+            transform .2s ease,
+            box-shadow .2s ease,
+            border-color .2s ease;
+    }
+
+    .nc-profile-friend-metric:hover {
+        transform: translateY(-3px);
+        border-color: #9875df;
+        box-shadow: 0 10px 24px rgba(91, 57, 145, .14);
+    }
+
+    .nc-profile-friend-metric:focus-visible {
+        outline: 3px solid rgba(121, 87, 185, .45);
+        outline-offset: 3px;
+    }
+
+    .nc-profile-friend-icon {
+        display: grid !important;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin: 0 0 8px !important;
+        border-radius: 11px;
+        background: rgba(121, 87, 185, .12);
+        color: #7957b9 !important;
+        font-size: 18px !important;
+    }
+
+    .nc-profile-friend-metric strong {
+        color: #7957b9;
+        font-size: 29px;
+    }
+
+    .nc-profile-friend-metric .nc-profile-friend-label {
+        margin-top: 4px;
+        color: var(--text, #41334f);
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .nc-profile-friend-action {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 4px;
+        margin-top: 8px !important;
+        color: #7957b9 !important;
+        font-size: 10px !important;
+        font-weight: 750;
+    }
+
+    /* MOBILE */
+    @media (max-width: 600px) {
+        .nc-profile-metrics {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .nc-profile-metric {
+            min-height: 108px;
+            padding: 14px 10px;
+        }
+
+        .nc-profile-metric strong {
+            font-size: 25px;
+        }
+
+        .nc-profile-friend-metric strong {
+            font-size: 29px;
+        }
+
+        .nc-profile-metric span {
+            font-size: 12px;
+        }
+    }
+
+    @media (max-width: 350px) {
+        .nc-profile-metrics {
+            gap: 7px;
+        }
+
+        .nc-profile-metric {
+            padding: 12px 6px;
+        }
+    }
+
+    /* SECTION HEADINGS */
+    .nc-profile-section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .nc-profile-section-heading h2 {
+        margin: 0;
+        font-size: 17px;
+        letter-spacing: -.02em;
+    }
+
+    .nc-profile-section-heading small {
+        color: var(--muted, #81788f);
+    }
+
+    /* PROFILE POSTS */
+    .nc-profile-post {
+        padding: 17px;
+        min-width: 0;
+        position: relative;
+        overflow: visible;
+    }
+
+    .nc-profile-post+.nc-profile-post {
+        margin-top: 14px;
+    }
+
+    .nc-profile-post .post-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        width: 100%;
+        min-width: 0;
+        position: relative;
+        overflow: visible;
+    }
+
+    .nc-profile-post .nc-feed-avatar-link {
+        display: inline-flex;
+        flex: 0 0 42px;
+        width: 42px;
+        height: 42px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        text-decoration: none;
+    }
+
+    .nc-profile-post .post-person {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+    }
+
+    .nc-profile-post .post-author-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px 8px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .nc-profile-post .post-author {
+        color: var(--text, #30263e);
+        font-size: 14px;
+        font-weight: 750;
+        text-decoration: none;
+    }
+
+    .nc-profile-post .post-author:hover {
+        color: var(--plum, #7957b9);
+        text-decoration: underline;
+    }
+
+    .nc-profile-post .post-context {
+        color: var(--muted, #81788f);
+        font-size: 12px;
+    }
+
+    .nc-profile-post .post-time {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+        color: var(--muted, #81788f);
+        font-size: 11px;
+    }
+
+    .nc-profile-post .nc-profile-handle {
+        color: var(--muted, #81788f);
+        text-decoration: none;
+    }
+
+    .nc-profile-post .nc-profile-handle:hover {
+        color: var(--plum, #7957b9);
+        text-decoration: underline;
+    }
+
+    .nc-profile-post .post-copy {
+        display: block;
+        width: 100%;
+        margin-top: 12px;
+        color: var(--text, #30263e);
+        font-size: 13px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-profile-post .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 13px;
+    }
+
+    .nc-profile-post .tag {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        padding: 5px 9px;
+        background: var(--surface-soft, #f4f0fa);
+        color: var(--plum, #7957b9);
+        font-size: 10px;
+        font-weight: 700;
+    }
+
+    .nc-profile-post .post-stats {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+        color: var(--muted, #81788f);
+        font-size: 11px;
+    }
+
+    /* POST ACTIONS */
+    .nc-profile-post .post-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+        padding-top: 11px;
+        border-top: 1px solid var(--line, #e6dff0);
+    }
+
+    .nc-profile-post .post-actions .action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--muted, #81788f);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        font-weight: 800;
+    }
+
+    .nc-profile-post .post-actions .action:hover {
+        background: var(--paper, #f5f1f8);
+        color: var(--plum, #7957b9);
+    }
+
+    .nc-profile-post .post-actions .action:disabled {
+        opacity: .65;
+        cursor: default;
+    }
+
+    .nc-profile-post .nc-post-action-form {
+        display: inline-flex;
+        margin: 0;
+    }
+
+    .nc-profile-post .nc-post-action-form .action {
+        font: inherit;
+    }
+
+    /* POST MEDIA */
+    .nc-profile-post .nc-post-media {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        margin-top: 13px;
+        overflow: hidden;
+        border: 1px solid var(--line, #e6dff0);
+        border-radius: 13px;
+        background: #17131d;
+    }
+
+    .nc-profile-post .nc-post-media a {
+        display: block;
+    }
+
+    .nc-profile-post .nc-post-media img,
+    .nc-profile-post .nc-post-media video {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        max-height: 520px;
+        object-fit: contain;
+        margin: 0;
+        background: #17131d;
+    }
+
+    /* THREE-DOT POST MENU */
+    .nc-profile-post .nc-post-menu {
+        position: relative;
+        flex: 0 0 auto;
+        margin-left: auto;
+        z-index: 20;
+    }
+
+    .nc-profile-post .nc-post-menu-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--ink, #30263e);
+        font-size: 22px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .nc-profile-post .nc-post-menu-trigger:hover {
+        background: var(--paper, #f5f1f8);
+    }
+
+    .nc-profile-post .nc-post-menu-dropdown {
+        position: absolute;
+        top: calc(100% + 7px);
+        right: 0;
+        z-index: 1000;
+        width: 190px;
+        padding: 6px;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: var(--card);
+        box-shadow: 0 12px 35px rgba(30, 20, 45, .15);
+    }
+
+    .nc-profile-post .nc-post-menu-dropdown[hidden] {
+        display: none !important;
+    }
+
+    .nc-profile-post .nc-post-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        width: 100%;
+        padding: 11px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .nc-profile-post .nc-post-menu-item:hover {
+        background: var(--paper);
+    }
+
+    .nc-profile-post .nc-post-menu-icon {
+        width: 19px;
+        text-align: center;
+        font-size: 17px;
+    }
+
+    .nc-profile-post .nc-post-menu-divider {
+        height: 1px;
+        margin: 5px 7px;
+        background: var(--line);
+    }
+
+    .nc-profile-post .nc-post-delete-item {
+        color: #dc3545;
+    }
+
+    .nc-profile-post .nc-delete-post-form {
+        margin: 0;
+    }
+
+    /* EDIT POST DIALOG */
+    .nc-edit-post-dialog {
+        width: min(540px, calc(100% - 30px));
+        max-width: 540px;
+        max-height: min(85vh, 760px);
+        padding: 0;
+        border: 1px solid var(--line, #e6dff0);
+        border-radius: 18px;
+        background: var(--card, #fff);
+        color: var(--ink, #30263e);
+        box-shadow: 0 24px 80px rgba(25, 15, 40, .25);
+        overflow: auto;
+    }
+
+    .nc-edit-post-dialog::backdrop {
+        background: rgba(24, 17, 35, .58);
+        backdrop-filter: blur(3px);
+    }
+
+    .nc-edit-post-dialog form {
+        margin: 0;
+    }
+
+    .nc-edit-post-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 20px 22px;
+        border-bottom: 1px solid var(--line, #e6dff0);
+    }
+
+    .nc-edit-post-header .eyebrow {
+        display: block;
+        margin-bottom: 5px;
+        color: #887f95);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .09em;
+    }
+
+    .nc-edit-post-header h2 {
+        margin: 0;
+        color: var(--ink, #30263e);
+        font-size: 21px;
+    }
+
+    .nc-edit-post-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--paper, #f5f1f8);
+        color: var(--muted, #81788f);
+        font-size: 23px;
+        cursor: pointer;
+    }
+
+    .nc-edit-post-close:hover {
+        background: var(--line, #e6dff0);
+        color: var(--ink, #30263e);
+    }
+
+    .nc-edit-post-body {
+        display: grid;
+        gap: 9px;
+        padding: 20px 22px;
+    }
+
+    .nc-edit-post-body label {
+        color: var(--ink, #30263e);
+        font-size: 12px;
+        font-weight: 750;
+    }
+
+    .nc-edit-post-body textarea,
+    .nc-edit-post-body select {
+        width: 100%;
+        border: 1px solid var(--line, #e6dff0);
+        border-radius: 11px;
+        padding: 11px 12px;
+        background: var(--card, #fff);
+        color: var(--ink, #30263e);
+        font: inherit;
+        font-size: 13px;
+        outline: none;
+    }
+
+    .nc-edit-post-body textarea {
+        min-height: 130px;
+        resize: vertical;
+        line-height: 1.6;
+    }
+
+    .nc-edit-post-body textarea:focus,
+    .nc-edit-post-body select:focus {
+        border-color: var(--plum, #7957b9);
+        box-shadow: 0 0 0 3px rgba(121, 87, 185, .12);
+    }
+
+    .nc-edit-post-counter {
+        margin-top: -4px;
+        color: var(--muted, #81788f);
+        font-size: 11px;
+        text-align: right;
+    }
+
+    .nc-edit-post-note {
+        margin: 3px 0 0;
+        color: var(--muted, #81788f);
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .nc-edit-post-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 9px;
+        padding: 15px 22px 20px;
+        border-top: 1px solid var(--line, #e6dff0);
+    }
+
+    .nc-edit-post-footer button {
+        cursor: pointer;
+    }
+
+    /* EMPTY POSTS */
+    .nc-profile-empty {
+        padding: 30px 20px;
+        text-align: center;
+    }
+
+    .nc-profile-empty .empty-symbol {
+        display: inline-flex;
+        width: 46px;
+        height: 46px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 15px;
+        background: #f3eef9;
+        color: #8a6db5;
+        font-size: 22px;
+    }
+
+    .nc-profile-empty h3 {
+        margin: 12px 0 6px;
+        font-size: 16px;
+    }
+
+    .nc-profile-empty p {
+        max-width: 45ch;
+        margin: 0 auto 14px;
+        color: var(--muted, #81788f);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    /* FLASH MESSAGES */
+    .nc-profile-flashes {
+        display: grid;
+        gap: 8px;
+    }
+
+    .nc-profile-flash {
+        padding: 11px 13px;
+        border-radius: 12px;
+        border-left: 4px solid #8b71d5;
+        background: var(--card, white);
+        font-size: 12px;
+    }
+
+    .nc-profile-flash.success {
+        border-left-color: #36a977;
+    }
+
+    .nc-profile-flash.error {
+        border-left-color: #d95757;
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 520px) {
+        .nc-profile-post {
+            padding: 14px;
+        }
+
+        .nc-profile-post .post-header {
+            gap: 9px;
+        }
+
+        .nc-profile-post .nc-feed-avatar-link {
+            flex-basis: 38px;
+            width: 38px;
+            height: 38px;
+        }
+
+        .nc-profile-post .nc-post-media img,
+        .nc-profile-post .nc-post-media video {
+            max-height: 420px;
+        }
+
+        .nc-profile-post .post-actions {
+            gap: 2px;
+        }
+
+        .nc-profile-post .post-actions .action {
+            padding: 8px 7px;
+            font-size: 11px;
+        }
+
+        .nc-profile-post .nc-post-menu-dropdown {
+            width: 175px;
+        }
+
+        .nc-edit-post-header,
+        .nc-edit-post-body {
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+
+        .nc-edit-post-footer {
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .nc-profile-cover {
+            height: 118px;
+        }
+
+        .nc-profile-hero-body {
+            padding: 0 15px 17px;
+        }
+
+        .nc-profile-hero-row {
+            align-items: flex-end;
+        }
+
+        .nc-profile-avatar {
+            width: 72px;
+            height: 72px;
+            flex-basis: 72px;
+            border-radius: 22px;
+            font-size: 24px;
+        }
+
+        .nc-profile-presence {
+            font-size: 10px;
+            padding: 6px 8px;
+        }
+
+        .nc-profile-metrics {
+            gap: 7px;
+        }
+
+        .nc-profile-metric {
+            padding: 13px 8px;
+        }
+
+        .nc-profile-metric strong {
+            font-size: 21px;
+        }
+    }
+
+    /* Friends System buttons */
+    .nc-friend-action-form {
+        display: inline-flex;
+        margin: 0;
+    }
+
+    .nc-profile-button.danger {
+        color: #a33d4b;
+        border-color: #edcbd0;
+        background: #fff7f8;
+    }
+
+    .nc-profile-button.success {
+        color: #276c50;
+        border-color: #c8e8d8;
+        background: #f1fbf5;
+    }
+
+    .nc-profile-button:disabled {
+        opacity: .65;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+    }
+
+    /** Date Added: Nov 16, 2026 **/
+    /* Clickable Friends Metric */
+    .nc-profile-metric-link {
+        display: block;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .nc-profile-metric-link:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 7px 20px rgba(40, 25, 60, .08);
+    }
+
+    .nc-profile-metric-link:focus-visible {
+        outline: 3px solid var(--plum, #7957b9);
+        outline-offset: 3px;
+    }
+
+    /* FONT AWESOME PROFILE METRIC ICONS */
+    .nc-profile-metric-icon {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin-bottom: 8px;
+        border-radius: 11px;
+        font-size: 16px;
+    }
+
+    .nc-profile-metric-icon.projects {
+        color: #3985d6;
+        background: rgba(57, 133, 214, .12);
+    }
+
+    .nc-profile-metric-icon.posts {
+        color: #16a879;
+        background: rgba(22, 168, 121, .12);
+    }
+
+    .nc-profile-metric-icon.reposts {
+        color: #d18a32;
+        background: rgba(209, 138, 50, .13);
+    }
+
+    /* FRIENDS ICON */
+    .nc-profile-friend-icon {
+        display: grid !important;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin: 0 0 8px !important;
+        border-radius: 11px;
+        background: rgba(121, 87, 185, .12);
+        color: #7957b9 !important;
+        font-size: 16px !important;
+    }
+
+    /* FRIENDS ACTION ARROW */
+    .nc-profile-friend-action i {
+        font-size: 10px;
+        transition: transform .2s ease;
+    }
+
+    .nc-profile-friend-metric:hover .nc-profile-friend-action i {
+        transform: translateX(4px);
+    }
+
+    /* PROFILE COMMENTS DIALOG */
+ /* ==========================================================
+   NODIGO CIRCLES — POST COMMENTS MODAL
+   Date Added: November 16, 2026
+   ========================================================== */
+    .nc-comments-dialog {
+        width: min(620px, calc(100vw - 28px));
+        max-width: none;
+        max-height: min(86vh, 760px);
+        padding: 0;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 20px;
+        color: var(--ink, #30283b);
+        background: var(--card, #fff);
+        box-shadow: 0 24px 85px rgba(20, 12, 34, .35);
+        overflow: hidden;
+    }
+
+    .nc-comments-dialog::backdrop {
+        background: rgba(22, 16, 31, .68);
+        backdrop-filter: blur(4px);
+    }
+
+    .nc-comments-shell {
+        display: flex;
+        flex-direction: column;
+        max-height: min(86vh, 760px);
+    }
+
+    .nc-comments-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 18px 20px;
+        border-bottom: 1px solid var(--line, #e7e1ed);
+    }
+
+    .nc-comments-header h2 {
+        margin: 3px 0 0;
+        font-size: 20px;
+    }
+
+    .nc-comments-close {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 50%;
+        color: var(--ink, #30283b);
+        background: transparent;
+        font-size: 23px;
+        cursor: pointer;
+    }
+
+    .nc-comments-list {
+        flex: 1;
+        min-height: 150px;
+        max-height: 48vh;
+        overflow-y: auto;
+        padding: 16px 20px;
+    }
+
+    .nc-comments-status {
+        padding: 28px 12px;
+        color: var(--muted, #81788f);
+        text-align: center;
+        font-size: 13px;
+    }
+
+    .nc-comment {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--line, #e7e1ed);
+    }
+
+    .nc-comment:last-child {
+        border-bottom: 0;
+    }
+
+    .nc-comment-avatar {
+        display: grid;
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        border-radius: 50%;
+        color: #fff;
+        background: var(--plum, #8066a5);
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .nc-comment-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .nc-comment-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 5px;
+        font-size: 12px;
+    }
+
+    .nc-comment-meta a {
+        color: var(--ink, #30283b);
+        font-weight: 750;
+        text-decoration: none;
+    }
+
+    .nc-comment-meta a:hover {
+        text-decoration: underline;
+    }
+
+    .nc-comment-time,
+    .nc-comment-edited {
+        color: var(--muted, #81788f);
+        font-size: 11px;
+    }
+
+    .nc-comment-content {
+        margin: 0;
+        color: var(--ink, #30283b);
+        font-size: 13px;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    .nc-comment-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 8px;
+    }
+
+    .nc-comment-action {
+        padding: 0;
+        border: 0;
+        color: var(--muted, #81788f);
+        background: transparent;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .nc-comment-action:hover {
+        color: var(--plum, #8066a5);
+        text-decoration: underline;
+    }
+
+    .nc-comment-edit-area {
+        width: 100%;
+        min-height: 76px;
+        margin-top: 5px;
+        padding: 10px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 10px;
+        color: var(--ink, #30283b);
+        background: var(--paper, #faf9fc);
+        font: inherit;
+        font-size: 13px;
+        resize: vertical;
+    }
+
+    .nc-comment-edit-controls {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    .nc-comment-edit-controls button {
+        padding: 7px 12px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .nc-comments-composer {
+        padding: 15px 20px 18px;
+        border-top: 1px solid var(--line, #e7e1ed);
+        background: var(--card, #fff);
+    }
+
+    .nc-comments-composer textarea {
+        display: block;
+        width: 100%;
+        min-height: 82px;
+        padding: 12px;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 12px;
+        color: var(--ink, #30283b);
+        background: var(--paper, #faf9fc);
+        font: inherit;
+        font-size: 13px;
+        resize: vertical;
+        box-sizing: border-box;
+    }
+
+    .nc-comments-composer textarea:focus,
+    .nc-comment-edit-area:focus {
+        outline: 2px solid var(--plum, #8066a5);
+        outline-offset: 1px;
+    }
+
+    .nc-comments-composer-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 10px;
+    }
+
+    .nc-comments-counter {
+        color: var(--muted, #81788f);
+        font-size: 11px;
+    }
+
+    .nc-comments-submit {
+        min-width: 110px;
+    }
+
+    .nc-comments-submit:disabled {
+        opacity: .55;
+        cursor: not-allowed;
+    }
+
+    .nc-comment-count {
+        margin-left: 3px;
+        font-size: 11px;
+        font-weight: 750;
+    }
+
+    @media (max-width: 520px) {
+        .nc-comments-dialog {
+            width: calc(100vw - 16px);
+            max-height: 90vh;
+            border-radius: 15px;
+        }
+
+        .nc-comments-shell {
+            max-height: 90vh;
+        }
+
+        .nc-comments-list {
+            max-height: 45vh;
+            padding: 12px 15px;
+        }
+
+        .nc-comments-header,
+        .nc-comments-composer {
+            padding-left: 15px;
+            padding-right: 15px;
+        }
+    }
+
+    /** End **/
+    .nc-save-post {
+    transition:
+        background-color .2s ease,
+        color .2s ease,
+        transform .2s ease,
+        opacity .2s ease;
+}
+
+.nc-save-post.is-saving {
+    opacity: .65;
+    transform: scale(.97);
+    cursor: wait;
+}
+
+.nc-save-post:disabled {
+    pointer-events: none;
+}
+
+
+    /* ==========================================================
+       PROFILE CONTAINER COLORS — MATCH HOME FEED CARDS
+       Use the same shared theme variables as .card.post in home.html.
+       This keeps profile containers consistent in light and dark themes.
+       ========================================================== */
+    .nc-profile-page > .nc-profile-hero,
+    .nc-profile-page .nc-profile-metric,
+    .nc-profile-page .nc-profile-post,
+    .nc-profile-page .nc-profile-empty {
+        background: var(--card) !important;
+        color: var(--ink) !important;
+        border-color: var(--line) !important;
+        box-shadow: var(--card-shadow, 0 4px 14px rgba(41, 30, 60, .08));
+    }
+
+    .nc-profile-page .nc-profile-friend-metric {
+        background:
+            radial-gradient(circle at 100% 0%, rgba(151, 113, 224, .12), transparent 48%),
+            var(--card) !important;
+        border-color: var(--line) !important;
+    }
+
+    .nc-profile-page .nc-profile-post .post-author,
+    .nc-profile-page .nc-profile-post .post-copy,
+    .nc-profile-page .nc-profile-metric strong,
+    .nc-profile-page .nc-profile-heading h1,
+    .nc-profile-page .nc-profile-section-heading h2,
+    .nc-profile-page .nc-profile-empty h3 {
+        color: var(--ink) !important;
+    }
+
+    .nc-profile-page .nc-profile-post .post-time,
+    .nc-profile-page .nc-profile-post .post-context,
+    .nc-profile-page .nc-profile-post .post-stats,
+    .nc-profile-page .nc-profile-metric > span,
+    .nc-profile-page .nc-profile-section-heading small {
+        color: var(--muted) !important;
+    }
+
+    .nc-profile-page .nc-profile-post .post-actions {
+        border-top-color: var(--line) !important;
+    }
+
+    .nc-profile-page .nc-profile-post .post-actions .action:hover,
+    .nc-profile-page .nc-post-menu-trigger:hover,
+    .nc-profile-page .nc-post-menu-item:hover {
+        background: var(--paper) !important;
+    }
+
+    .nc-profile-page .nc-post-menu-dropdown {
+        background: var(--card) !important;
+        border-color: var(--line) !important;
+        color: var(--ink) !important;
+    }
+
+    .nc-profile-page .nc-profile-button:not(.primary):not(.danger):not(.success) {
+        background: var(--card) !important;
+        color: var(--ink) !important;
+        border-color: var(--line) !important;
+    }
+
+    body[data-nc-theme="dark"] .nc-profile-page .nc-profile-avatar {
+        border-color: var(--card) !important;
+    }
+
+/* Save Post loading animation */
+.nc-save-post {
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease,
+        opacity 0.2s ease,
+        transform 0.2s ease;
+}
+
+.nc-save-post.is-saving {
+    opacity: 0.65;
+    transform: scale(0.97);
+    cursor: wait;
+    pointer-events: none;
+}
+
+.nc-save-post.is-saving .nc-save-icon {
+    display: inline-block;
+    animation: ncSaveSpin 1s linear infinite;
+}
+
+@keyframes ncSaveSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.nc-save-post:disabled {
+    cursor: wait;
+}
+
+</style> {% endblock %} {% block content %} <div class="nc-profile-page">
+    <!-- FLASH MESSAGES --> {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %} <div class="nc-profile-flashes" role="status" aria-live="polite"> {% for category, message in messages %} <div class="nc-profile-flash {{ category if category in ['success', 'error'] else '' }}">
+            {{ message }}
+        </div> {% endfor %} </div> {% endif %} {% endwith %}
+    <!-- PROFILE HEADER -->
+    <section class="card nc-profile-hero">
+        <div class="nc-profile-cover" aria-hidden="true"></div>
+        <div class="nc-profile-hero-body">
+            <div class="nc-profile-hero-row">
+                <span class="nc-profile-avatar" aria-label="{{ profile_initials }} avatar">
+                    {{ profile_initials }}
+                </span>
+                <span class="nc-profile-presence {{ 'online' if profile_is_online else 'offline' }}" role="status">
+                    {{ 'Online' if profile_is_online else 'Offline' }}
+                </span>
             </div>
-            <span class="nc-profile-post-type">{{ (post.post_type or 'update')|title }}</span>
-          </div>
-          <div class="nc-profile-post-copy">{{ post.content }}</div>
-        </article>
-      {% endfor %}
-    {% else %}
-      <div class="card nc-profile-empty">
-        <span class="empty-symbol" aria-hidden="true">✧</span>
-        <h3>{{ 'Your story starts here' if is_own_profile else 'No posts yet' }}</h3>
-        <p>{{ 'Share an update, project, or question on the community feed and it will appear here.' if is_own_profile else 'This member has not published any posts yet.' }}</p>
-        {% if is_own_profile %}<a class="nc-profile-button primary" href="{{ url_for('nodigocircles_home_feed') }}">Create a post</a>{% endif %}
-      </div>
-    {% endif %}
-  </section>
-</div>
-{% endblock %}
+            <div class="nc-profile-heading">
+                <h1>{{ profile_user.display_name }}</h1>
+                <div class="nc-profile-handle">@{{ profile_user.username }}</div>
+            </div> {% if profile_user.introduction %} <p class="nc-profile-bio">{{ profile_user.introduction }}</p> {% else %} <p class="nc-profile-bio nc-profile-empty-bio">
+                {{ 'You have not added an introduction yet.' if is_own_profile else 'This member has not added an introduction yet.' }}
+            </p> {% endif %} <div class="nc-profile-actions" style="margin-top: 16px;"> {% if is_own_profile %} <button type="button" class="nc-profile-button primary" data-nc-open-sidebar-intro> Edit introduction </button>
+                <a class="nc-profile-button" href="{{ url_for('nodigocircles_home_feed') }}"> Home feed </a> {% else %} {% if profile_friendship_status == 'none' %} <form class="nc-friend-action-form" method="POST" action="{{ url_for('nc_send_friend_request', recipient_id=profile_user.id) }}">
+                    <button type="submit" class="nc-profile-button primary"> + Add Friend </button>
+                </form> {% elif profile_friendship_status == 'outgoing_pending' %} <form class="nc-friend-action-form" method="POST" action="{{ url_for('nc_cancel_friend_request', recipient_id=profile_user.id) }}">
+                    <button type="submit" class="nc-profile-button"> Cancel Request </button>
+                </form>
+                <span class="nc-profile-button" style="cursor: default;"> Request Pending </span> {% elif profile_friendship_status == 'incoming_pending' %} <form class="nc-friend-action-form" method="POST" action="{{ url_for('nc_accept_friend_request', requester_id=profile_user.id) }}">
+                    <button type="submit" class="nc-profile-button primary"> Accept Request </button>
+                </form>
+                <form class="nc-friend-action-form" method="POST" action="{{ url_for('nc_decline_friend_request', requester_id=profile_user.id) }}">
+                    <button type="submit" class="nc-profile-button danger"> Decline </button>
+                </form> {% elif profile_friendship_status == 'accepted' %} <span class="nc-profile-button success" style="cursor: default;"> ✓ Friends </span>
+                <form class="nc-friend-action-form" method="POST" action="{{ url_for('nc_unfriend', friend_id=profile_user.id) }}" onsubmit="return confirm('Are you sure you want to remove this person from your friends?');">
+                    <button type="submit" class="nc-profile-button danger"> Unfriend </button>
+                </form> {% endif %} <a class="nc-profile-button" href="{{ url_for('nodigocircles_home_feed') }}"> ← Back to community </a> {% endif %}
+            </div>
+        </div>
+    </section>
+    <!-- PROFILE STATISTICS -->
+    <section class="nc-profile-metrics" aria-label="Profile statistics">
+        <!-- FRIENDS - CLICKABLE -->
+        <a class="card nc-profile-metric nc-profile-friend-metric" href="{{ url_for('nc_friends_directory', username=profile_user.username) }}" aria-label="View {{ profile_friend_count }} friends">
+            <span class="nc-profile-friend-icon" aria-hidden="true">
+                <i class="fa-solid fa-user-group"></i>
+            </span>
+            <strong>{{ profile_friend_count }}</strong>
+            <span class="nc-profile-friend-label"> Friends </span>
+            <span class="nc-profile-friend-action"> View friends <i class="fa-solid fa-arrow-right"></i>
+            </span>
+        </a>
+        <!-- PROJECTS -->
+        <div class="card nc-profile-metric">
+            <span class="nc-profile-metric-icon projects" aria-hidden="true">
+                <i class="fa-solid fa-folder-open"></i>
+            </span>
+            <strong>{{ profile_project_count }}</strong>
+            <span>Projects</span>
+        </div>
+        <!-- POSTS -->
+        <div class="card nc-profile-metric">
+            <span class="nc-profile-metric-icon posts" aria-hidden="true">
+                <i class="fa-solid fa-file-lines"></i>
+            </span>
+            <strong>{{ profile_post_count }}</strong>
+            <span>Posts</span>
+        </div>
+        <!-- REPOSTS -->
+        <div class="card nc-profile-metric">
+            <span class="nc-profile-metric-icon reposts" aria-hidden="true">
+                <i class="fa-solid fa-retweet"></i>
+            </span>
+            <strong>{{ nc_repost_count }}</strong>
+            <span>Reposts</span>
+        </div>
+    </section>
+    <!-- PROFILE POSTS -->
+    <section>
+        <div class="nc-profile-section-heading">
+            <h2>{{ 'Your posts' if is_own_profile else 'Posts' }}</h2>
+            <small>{{ profile_post_count }} total</small>
+        </div> {% if profile_posts %} {% for post in profile_posts %} <article class="card nc-profile-post" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}">
+            <!-- POST HEADER -->
+            <div class="post-header">
+                <a class="nc-feed-avatar-link" href="{{ url_for('nc_profile_details', username=profile_user.username) }}" aria-label="View {{ profile_user.display_name }}'s profile">
+                    <span class="avatar avatar-plum">{{ profile_initials }}</span>
+                </a>
+                <div class="post-person">
+                    <div class="post-author-line">
+                        <a class="post-author" href="{{ url_for('nc_profile_details', username=profile_user.username) }}">
+                            {{ profile_user.display_name }}
+                        </a> {% if post.post_type == 'project' %} <span class="post-context">shared a project</span>
+                        <span class="pill">PROJECT DROP</span> {% elif post.post_type == 'question' %} <span class="post-context">asked the community</span>
+                        <span class="pill">OPEN QUESTION</span> {% else %} <span class="post-context">shared an update</span> {% endif %}
+                    </div>
+                    <div class="post-time">
+                        <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=profile_user.username) }}"> @{{ profile_user.username }}
+                        </a> · {{ post.created_at|user_datetime }}
+                    </div>
+                </div>
+                <!-- POST OPTIONS: PROFILE OWNER ONLY --> {% if is_own_profile %} <div class="nc-post-menu">
+                    <button type="button" class="nc-post-menu-trigger" aria-label="Post options" aria-haspopup="true" aria-expanded="false" title="Post options">
+                        <span aria-hidden="true">···</span>
+                    </button>
+                    <div class="nc-post-menu-dropdown" hidden>
+                        <!-- EDIT POST -->
+                        <button type="button" class="nc-post-menu-item nc-edit-post-trigger" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}" data-content="{{ post.content|default('', true)|e }}" data-post-type="{{ post.post_type|default('update', true) }}" data-edit-url="{{ url_for('nc_edit_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
+                            <span class="nc-post-menu-icon">✎</span>
+                            <span>Edit post</span>
+                        </button>
+                        <div class="nc-post-menu-divider"></div>
+                        <!-- DELETE POST -->
+                        <form method="POST" action="{{ url_for('nc_delete_post', post_id=post.post_id if post.post_id is defined else post.id) }}" class="nc-delete-post-form">
+                            <button type="submit" class="nc-post-menu-item nc-post-delete-item">
+                                <span class="nc-post-menu-icon">⌫</span>
+                                <span>Delete post</span>
+                            </button>
+                        </form>
+                    </div>
+                </div> {% endif %}
+            </div>
+            <!-- POST CONTENT --> {% if post.content %} <div class="post-copy">{{ post.content|e|replace('\n', '
+				
+				
+				
+				
+				<br>')|safe }}
+            </div> {% endif %}
+            <!-- POST MEDIA --> {% if post.media_path and post.media_type %} <div class="nc-post-media"> {% set media_url = url_for('static', filename=post.media_path) %} {% if post.media_type|lower == 'image' %} <a href="{{ media_url }}" target="_blank" rel="noopener noreferrer">
+                    <img src="{{ media_url }}" alt="Photo attached to {{ profile_user.display_name }}'s post" loading="lazy">
+                </a> {% elif post.media_type|lower == 'video' %} <video controls playsinline preload="metadata">
+                    <source src="{{ media_url }}"> Your browser does not support video playback.
+                </video> {% endif %} </div> {% endif %}
+            <!-- POST CATEGORY -->
+            <div class="tag-row">
+                <span class="tag">{{ (post.post_type or 'update')|title }}</span>
+            </div>
+            <!-- POST STATISTICS -->
+            <div class="post-stats">
+                <span>↗ <b>{{ post.share_count|default(0, true) }}</b> shares </span>
+            </div>
+            <!-- POST ACTIONS -->
+            <div class="post-actions">
+                <button type="button" class="action js-toast" data-toast="Kudos functionality is not connected yet."> ♡ <span>Kudos</span>
+                </button>
+                <button type="button" class="action nc-open-comments" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}"> ▤ <span>Leave a note</span>
+                    <span class="nc-comment-count">
+                        {{ post.comment_count|default(0, true) }}
+                    </span>
+                </button>
+                </button> {% if post.shared_by_me|default(false) %} <button type="button" class="action" disabled> ✓ <span>Already passed on</span>
+                </button> {% elif is_own_profile %} <button type="button" class="action" disabled> ✓ <span>Your post</span>
+                </button> {% else %} <form class="nc-post-action-form" method="POST" action="{{ url_for('nc_share_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
+                    <button type="submit" class="action"> ↗ <span>Pass it on</span>
+                    </button>
+                </form> {% endif %} 
+                <button
+                    type="button"
+                    class="action nc-save-post"
+                    data-post-id="{{ post.post_id if post.post_id is defined else post.id }}"
+                    data-saved="{{ 'true' if post.saved_by_me else 'false' }}"
+                >
+                    <span class="nc-save-icon">
+                        {{ '⚑' if post.saved_by_me else '♧' }}
+                    </span>
+                    <span class="nc-save-label">
+                        {{ 'Saved' if post.saved_by_me else 'Save' }}
+                    </span>
+                </button>
+            </div>
+        </article> {% endfor %} {% else %}
+        <!-- EMPTY POSTS STATE -->
+        <div class="card nc-profile-empty">
+            <span class="empty-symbol" aria-hidden="true">✧</span>
+            <h3>
+                {{ 'Your story starts here' if is_own_profile else 'No posts yet' }}
+            </h3>
+            <p>
+                {{ 'Share an update, project, or question on the community feed and it will appear here.' if is_own_profile else 'This member has not published any posts yet.' }}
+            </p> {% if is_own_profile %} <a class="nc-profile-button primary" href="{{ url_for('nodigocircles_home_feed') }}"> Create a post </a> {% endif %}
+        </div> {% endif %}
+    </section>
+    <!-- EDIT POST DIALOG -->
+    <dialog id="ncEditPostDialog" class="nc-edit-post-dialog">
+        <form id="ncEditPostForm" method="POST" action="">
+            <div class="nc-edit-post-header">
+                <div>
+                    <span class="eyebrow">YOUR COMMUNITY POST</span>
+                    <h2>Edit post</h2>
+                </div>
+                <button type="button" class="nc-edit-post-close" id="ncCloseEditPost" aria-label="Close edit dialog"> × </button>
+            </div>
+            <div class="nc-edit-post-body">
+                <label for="ncEditPostContent">Caption</label>
+                <textarea id="ncEditPostContent" name="content" maxlength="1600" rows="6" placeholder="What would you like to share?"></textarea>
+                <div class="nc-edit-post-counter">
+                    <span id="ncEditPostCharCount">0</span>/1600
+                </div>
+                <label for="ncEditPostType">Post category</label>
+                <select id="ncEditPostType" name="post_type">
+                    <option value="update">Update</option>
+                    <option value="project">Project</option>
+                    <option value="question">Question</option>
+                </select>
+                <p class="nc-edit-post-note"> Your existing photo or video attachment will remain unchanged. </p>
+            </div>
+            <div class="nc-edit-post-footer">
+                <button type="button" class="btn btn-secondary" id="ncCancelEditPost"> Cancel </button>
+                <button type="submit" class="btn btn-primary"> Save changes </button>
+            </div>
+        </form>
+    </dialog>
+    <!-- Nodigo Circles Comments Dialog -->
+<dialog id="ncCommentsDialog" class="nc-comments-dialog">
+    <div class="nc-comments-shell">
+        <div class="nc-comments-header">
+            <div>
+                <span class="eyebrow">COMMUNITY CONVERSATION</span>
+                <h2>Comments</h2>
+            </div>
 
-{% block scripts %}
+            <button
+                type="button"
+                class="nc-comments-close"
+                id="ncCloseComments"
+                aria-label="Close comments"
+            >
+                &times;
+            </button>
+        </div>
+
+        <div
+            class="nc-comments-list"
+            id="ncCommentsList"
+            aria-live="polite"
+        >
+            <div class="nc-comments-status">Loading comments...</div>
+        </div>
+
+        <form class="nc-comments-composer" id="ncCommentForm">
+            <textarea
+                id="ncCommentContent"
+                name="content"
+                maxlength="1000"
+                placeholder="Write a comment..."
+                required
+            ></textarea>
+
+            <div class="nc-comments-composer-footer">
+                <span class="nc-comments-counter">
+                    <span id="ncCommentCharCount">0</span>/1000
+                </span>
+
+                <button
+                    type="submit"
+                    class="btn btn-primary nc-comments-submit"
+                    id="ncCommentSubmit"
+                >
+                    Comment
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+</div> {% endblock %} {% block scripts %} <script>
+    (() => {
+        const introTrigger = document.querySelector('[data-nc-open-sidebar-intro]');
+        if (introTrigger) {
+            introTrigger.addEventListener('click', () => {
+                const openButton = document.querySelector('[data-nc-intro-open]');
+                if (openButton) {
+                    openButton.click();
+                    const form = document.getElementById('ncIntroductionForm');
+                    if (form) {
+                        form.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'center'
+                        });
+                    }
+                    const textarea = document.getElementById('ncIntroductionInput');
+                    if (textarea) {
+                        textarea.focus();
+                    }
+                }
+            });
+        }
+        document.addEventListener('click', function(event) {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+            const trigger = event.target.closest('.nc-post-menu-trigger');
+            // Close menus when clicking outside.
+            document.querySelectorAll('.nc-profile-post .nc-post-menu-dropdown').forEach(menu => {
+                const container = menu.closest('.nc-post-menu');
+                if (!container?.contains(event.target)) {
+                    menu.hidden = true;
+                    container?.querySelector('.nc-post-menu-trigger')?.setAttribute('aria-expanded', 'false');
+                }
+            });
+            if (!trigger) {
+                return;
+            }
+            event.preventDefault();
+            const container = trigger.closest('.nc-post-menu');
+            const dropdown = container?.querySelector('.nc-post-menu-dropdown');
+            if (!dropdown) {
+                return;
+            }
+            const shouldOpen = dropdown.hidden;
+            // Close all menus before opening the selected one.
+            document.querySelectorAll('.nc-profile-post .nc-post-menu-dropdown').forEach(menu => {
+                menu.hidden = true;
+                menu.closest('.nc-post-menu')?.querySelector('.nc-post-menu-trigger')?.setAttribute('aria-expanded', 'false');
+            });
+            dropdown.hidden = !shouldOpen;
+            trigger.setAttribute('aria-expanded', String(shouldOpen));
+        });
+        const editDialog = document.getElementById('ncEditPostDialog');
+        const editForm = document.getElementById('ncEditPostForm');
+        const editContent = document.getElementById('ncEditPostContent');
+        const editType = document.getElementById('ncEditPostType');
+        const charCount = document.getElementById('ncEditPostCharCount');
+
+        function updateCharacterCount() {
+            if (!editContent || !charCount) {
+                return;
+            }
+            charCount.textContent = editContent.value.length;
+        }
+        // Open the edit dialog.
+        document.addEventListener('click', function(event) {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+            const editButton = event.target.closest('.nc-edit-post-trigger');
+            if (!editButton) {
+                return;
+            }
+            event.preventDefault();
+            if (!editDialog || !editForm || !editContent || !editType) {
+                console.error('The edit post dialog is missing.');
+                return;
+            }
+            const editUrl = editButton.dataset.editUrl;
+            if (!editUrl) {
+                console.error('The edit post URL is missing.');
+                return;
+            }
+            // Close the dropdown.
+            const dropdown = editButton.closest('.nc-post-menu-dropdown');
+            const menu = editButton.closest('.nc-post-menu');
+            if (dropdown) {
+                dropdown.hidden = true;
+            }
+            menu?.querySelector('.nc-post-menu-trigger')?.setAttribute('aria-expanded', 'false');
+            // Populate the edit form.
+            editForm.action = editUrl;
+            editContent.value = editButton.dataset.content || '';
+            editType.value = editButton.dataset.postType || 'update';
+            updateCharacterCount();
+            // Open the dialog.
+            if (typeof editDialog.showModal === 'function') {
+                if (!editDialog.open) {
+                    editDialog.showModal();
+                }
+            } else {
+                console.error('Your browser does not support the edit dialog.');
+                return;
+            }
+            editContent.focus();
+        });
+        // Update character count while typing.
+        editContent?.addEventListener('input', updateCharacterCount);
+
+        function closeEditDialog() {
+            if (editDialog?.open) {
+                editDialog.close();
+            }
+        }
+        document.getElementById('ncCloseEditPost')?.addEventListener('click', closeEditDialog);
+        document.getElementById('ncCancelEditPost')?.addEventListener('click', closeEditDialog);
+        // Close when clicking the dialog backdrop.
+        editDialog?.addEventListener('click', function(event) {
+            if (event.target === editDialog) {
+                closeEditDialog();
+            }
+        });
+        document.addEventListener('submit', function(event) {
+            if (!(event.target instanceof HTMLFormElement)) {
+                return;
+            }
+            if (!event.target.matches('.nc-delete-post-form')) {
+                return;
+            }
+            const confirmed = window.confirm('Are you sure you want to delete this post?\n\n' + 'This action cannot be undone. Any shares of this original post will also be removed.');
+            if (!confirmed) {
+                event.preventDefault();
+            }
+        });
+    })();
+</script>
 <script>
 (() => {
-  const trigger = document.querySelector('[data-nc-open-sidebar-intro]');
-  if (!trigger) return;
-  trigger.addEventListener('click', () => {
-    const openButton = document.querySelector('[data-nc-intro-open]');
-    if (openButton) {
-      openButton.click();
-      const form = document.getElementById('ncIntroductionForm');
-      if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const textarea = document.getElementById('ncIntroductionInput');
-      if (textarea) textarea.focus();
+    "use strict";
+
+    const dialog = document.getElementById("ncCommentsDialog");
+    const commentsList = document.getElementById("ncCommentsList");
+    const commentForm = document.getElementById("ncCommentForm");
+    const commentInput = document.getElementById("ncCommentContent");
+    const commentCounter = document.getElementById("ncCommentCharCount");
+    const commentSubmit = document.getElementById("ncCommentSubmit");
+    const closeButton = document.getElementById("ncCloseComments");
+
+    if (!dialog || !commentsList || !commentForm || !commentInput) {
+        console.error("Profile comments dialog is missing.");
+        return;
     }
-  });
+
+    let activePostId = null;
+    let currentUserId = null;
+    let comments = [];
+    let isLoading = false;
+
+    function showToast(message) {
+        if (typeof window.nodigo_circlesToast === "function") {
+            window.nodigo_circlesToast(message);
+        } else {
+            console.log(message);
+        }
+    }
+
+    async function apiRequest(url, options = {}) {
+        const response = await fetch(url, {
+            credentials: "same-origin",
+            ...options,
+            headers: {
+                ...(options.headers || {}),
+            }
+        });
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error("The server returned an invalid response.");
+        }
+
+        if (!response.ok || result.success === false) {
+            throw new Error(result.message || "The request failed.");
+        }
+
+        return result;
+    }
+
+    function setStatus(message) {
+        commentsList.replaceChildren();
+
+        const status = document.createElement("div");
+        status.className = "nc-comments-status";
+        status.textContent = message;
+
+        commentsList.appendChild(status);
+    }
+
+    function getInitials(name) {
+        return (name || "User")
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map(word => word.charAt(0))
+            .join("")
+            .toUpperCase() || "U";
+    }
+
+    function formatDate(value) {
+        if (!value) return "";
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) return "";
+
+        return new Intl.DateTimeFormat("en-PH", {
+            timeZone: "Asia/Manila",
+            dateStyle: "medium",
+            timeStyle: "short"
+        }).format(date);
+    }
+
+    function updatePostCommentCount(postId, count) {
+        document.querySelectorAll(
+            `.post[data-post-id="${CSS.escape(String(postId))}"],
+             .nc-profile-post[data-post-id="${CSS.escape(String(postId))}"]`
+        ).forEach(card => {
+            const countElement = card.querySelector(".nc-comment-count");
+
+            if (countElement) {
+                countElement.textContent = String(count);
+            }
+        });
+    }
+
+    function createCommentElement(comment) {
+        const article = document.createElement("article");
+        article.className = "nc-comment";
+        article.dataset.commentId = String(comment.id);
+
+        const avatar = document.createElement("div");
+        avatar.className = "nc-comment-avatar";
+        avatar.textContent = getInitials(comment.display_name);
+
+        const main = document.createElement("div");
+        main.className = "nc-comment-main";
+
+        const meta = document.createElement("div");
+        meta.className = "nc-comment-meta";
+
+        const profileLink = document.createElement("a");
+        profileLink.href = comment.profile_url || "#";
+        profileLink.textContent = comment.display_name || comment.username || "User";
+
+        const username = document.createElement("span");
+        username.className = "nc-comment-time";
+        username.textContent = `@${comment.username || "user"}`;
+
+        const time = document.createElement("span");
+        time.className = "nc-comment-time";
+        time.textContent = formatDate(comment.created_at);
+
+        meta.append(profileLink, username, time);
+
+        if (comment.is_edited) {
+            const edited = document.createElement("span");
+            edited.className = "nc-comment-edited";
+            edited.textContent = "Edited";
+            meta.appendChild(edited);
+        }
+
+        const content = document.createElement("p");
+        content.className = "nc-comment-content";
+        content.textContent = comment.content || "";
+
+        main.append(meta, content);
+
+        if (String(comment.user_id) === String(currentUserId)) {
+            const actions = document.createElement("div");
+            actions.className = "nc-comment-actions";
+
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.className = "nc-comment-action";
+            editButton.dataset.action = "edit";
+            editButton.textContent = "Edit";
+
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "nc-comment-action";
+            deleteButton.dataset.action = "delete";
+            deleteButton.textContent = "Delete";
+
+            actions.append(editButton, deleteButton);
+            main.appendChild(actions);
+        }
+
+        article.append(avatar, main);
+        return article;
+    }
+
+    function renderComments() {
+        commentsList.replaceChildren();
+
+        if (!comments.length) {
+            setStatus("No comments yet. Be the first to leave a note!");
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        comments.forEach(comment => {
+            fragment.appendChild(createCommentElement(comment));
+        });
+
+        commentsList.appendChild(fragment);
+    }
+
+    async function loadComments(postId) {
+        if (isLoading) return;
+
+        isLoading = true;
+        setStatus("Loading comments...");
+
+        try {
+            const result = await apiRequest(
+                `/nc/posts/${encodeURIComponent(postId)}/comments`
+            );
+
+            comments = Array.isArray(result.comments) ? result.comments : [];
+            currentUserId = result.current_user_id ?? null;
+
+            renderComments();
+            updatePostCommentCount(postId, result.count ?? comments.length);
+        } catch (error) {
+            setStatus(error.message);
+            showToast(error.message);
+        } finally {
+            isLoading = false;
+        }
+    }
+
+    // Open comments from any profile post.
+    document.addEventListener("click", async event => {
+        const button = event.target.closest(".nc-open-comments");
+
+        if (!button) return;
+
+        event.preventDefault();
+
+        const postId = button.dataset.postId;
+
+        if (!postId) {
+            showToast("The post ID is missing.");
+            return;
+        }
+
+        activePostId = postId;
+
+        commentInput.value = "";
+        if (commentCounter) commentCounter.textContent = "0";
+
+        comments = [];
+        currentUserId = null;
+
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+
+        await loadComments(postId);
+    });
+
+    // Submit a new comment.
+    commentForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (!activePostId) return;
+
+        const content = commentInput.value.trim();
+
+        if (!content) {
+            showToast("Write something before submitting.");
+            commentInput.focus();
+            return;
+        }
+
+        if (content.length > 1000) {
+            showToast("Comments cannot exceed 1,000 characters.");
+            return;
+        }
+
+        commentSubmit.disabled = true;
+        commentSubmit.textContent = "Posting...";
+
+        try {
+            const result = await apiRequest(
+                `/nc/posts/${encodeURIComponent(activePostId)}/comments`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ content })
+                }
+            );
+
+            commentInput.value = "";
+            if (commentCounter) commentCounter.textContent = "0";
+
+            await loadComments(activePostId);
+            showToast(result.message || "Comment added.");
+        } catch (error) {
+            showToast(error.message);
+        } finally {
+            commentSubmit.disabled = false;
+            commentSubmit.textContent = "Comment";
+        }
+    });
+
+    // Character counter.
+    commentInput.addEventListener("input", () => {
+        if (commentCounter) {
+            commentCounter.textContent = commentInput.value.length;
+        }
+    });
+
+    // Edit or delete a comment.
+    commentsList.addEventListener("click", async event => {
+        const actionButton = event.target.closest("[data-action]");
+        if (!actionButton) return;
+
+        const commentElement = actionButton.closest("[data-comment-id]");
+        if (!commentElement) return;
+
+        const commentId = commentElement.dataset.commentId;
+        const action = actionButton.dataset.action;
+        const comment = comments.find(
+            item => String(item.id) === String(commentId)
+        );
+
+        if (!comment) return;
+
+        if (action === "delete") {
+            if (!confirm("Are you sure you want to delete this comment?")) {
+                return;
+            }
+
+            actionButton.disabled = true;
+
+            try {
+                await apiRequest(`/nc/comments/${commentId}`, {
+                    method: "DELETE"
+                });
+
+                await loadComments(activePostId);
+                showToast("Comment deleted.");
+            } catch (error) {
+                showToast(error.message);
+                actionButton.disabled = false;
+            }
+
+            return;
+        }
+
+        if (action === "edit") {
+            if (commentElement.querySelector(".nc-comment-edit-area")) return;
+
+            const contentElement = commentElement.querySelector(".nc-comment-content");
+            if (!contentElement) return;
+
+            const editArea = document.createElement("textarea");
+            editArea.className = "nc-comment-edit-area";
+            editArea.maxLength = 1000;
+            editArea.value = comment.content;
+
+            const controls = document.createElement("div");
+            controls.className = "nc-comment-edit-controls";
+
+            const saveButton = document.createElement("button");
+            saveButton.type = "button";
+            saveButton.className = "btn btn-primary";
+            saveButton.textContent = "Save changes";
+
+            const cancelButton = document.createElement("button");
+            cancelButton.type = "button";
+            cancelButton.className = "btn btn-secondary";
+            cancelButton.textContent = "Cancel";
+
+            controls.append(saveButton, cancelButton);
+
+            contentElement.hidden = true;
+            contentElement.after(editArea, controls);
+
+            cancelButton.addEventListener("click", () => {
+                editArea.remove();
+                controls.remove();
+                contentElement.hidden = false;
+            });
+
+            saveButton.addEventListener("click", async () => {
+                const updatedContent = editArea.value.trim();
+
+                if (!updatedContent) {
+                    showToast("A comment cannot be empty.");
+                    return;
+                }
+
+                saveButton.disabled = true;
+
+                try {
+                    await apiRequest(`/nc/comments/${commentId}`, {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            content: updatedContent
+                        })
+                    });
+
+                    await loadComments(activePostId);
+                    showToast("Comment updated.");
+                } catch (error) {
+                    showToast(error.message);
+                    saveButton.disabled = false;
+                }
+            });
+        }
+    });
+
+    function closeDialog() {
+        if (dialog.open) dialog.close();
+    }
+
+    closeButton?.addEventListener("click", closeDialog);
+
+    dialog.addEventListener("click", event => {
+        if (event.target === dialog) closeDialog();
+    });
+})();
+</script>
+
+<script>
+(() => {
+    "use strict";
+
+    // Prevent duplicate event handlers.
+    if (window.ncSavePostHandlerInitialized) return;
+    window.ncSavePostHandlerInitialized = true;
+
+    document.addEventListener("click", async (event) => {
+        if (!(event.target instanceof Element)) return;
+
+        const button = event.target.closest(".nc-save-post");
+        if (!button) return;
+
+        event.preventDefault();
+
+        // Prevent multiple requests.
+        if (button.disabled) return;
+
+        const postId = button.dataset.postId;
+
+        if (!postId) {
+            console.error("Save post: missing post ID.");
+            return;
+        }
+
+        const isSaved = button.dataset.saved === "true";
+        const method = isSaved ? "DELETE" : "POST";
+
+        const label = button.querySelector(".nc-save-label");
+        const icon = button.querySelector(".nc-save-icon");
+
+        const originalLabel = label?.textContent.trim() || "Save";
+        const originalIcon = icon?.textContent || "";
+
+        // Show loading state immediately.
+        button.disabled = true;
+        button.classList.add("is-saving");
+
+        if (label) {
+            label.textContent = isSaved ? "Removing..." : "Saving...";
+        }
+
+        if (icon) {
+            icon.textContent = "⏳";
+        }
+
+        try {
+            const response = await fetch(
+                `/nc/posts/${encodeURIComponent(postId)}/save`,
+                {
+                    method: method,
+                    credentials: "same-origin",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                }
+            );
+
+            const result = await response.json().catch(() => ({}));
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to update saved post."
+                );
+            }
+
+            const saved = result.saved === true;
+
+            // Update button state.
+            button.dataset.saved = String(saved);
+
+            if (icon) {
+                icon.textContent = saved ? "⚑" : "♧";
+            }
+
+            if (label) {
+                label.textContent = saved ? "Saved" : "Save";
+            }
+
+            // Update optional accessibility label.
+            button.setAttribute(
+                "aria-label",
+                saved ? "Remove saved post" : "Save post"
+            );
+
+            if (typeof window.nodigo_circlesToast === "function") {
+                window.nodigo_circlesToast(
+                    result.message ||
+                    (saved
+                        ? "Post added to your saved items."
+                        : "Post removed from your saved items.")
+                );
+            }
+
+        } catch (error) {
+            console.error("Save post error:", error);
+
+            // Restore previous button state.
+            if (label) {
+                label.textContent = originalLabel;
+            }
+
+            if (icon) {
+                icon.textContent = originalIcon;
+            }
+
+            if (typeof window.nodigo_circlesToast === "function") {
+                window.nodigo_circlesToast(error.message);
+            } else {
+                alert(error.message);
+            }
+
+        } finally {
+            button.disabled = false;
+            button.classList.remove("is-saving");
+        }
+    });
 })();
 </script>
 {% endblock %}
