@@ -16,3 +16,4 @@ black
 jsbeautifier
 cssbeautifier
 beautifulsoup4
+tzdata

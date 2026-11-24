@@ -126,7 +126,7 @@
             <span class="nc-notification-copy">
                 <strong>{{ notification.title }}</strong>
                 <span>{{ notification.message }}</span>
-                <small>{% if notification.created_at %}{{ notification.created_at.strftime('%B %d, %Y at %I:%M %p') }}{% endif %}{% if notification.actor_username %} · @{{ notification.actor_username }}{% endif %}</small>
+                <small>{% if notification.created_at %}{{ notification.created_at|user_datetime('%b %d · %I:%M %p') }}{% endif %}{% if notification.actor_username %} · @{{ notification.actor_username }}{% endif %}</small>
             </span> {% if not notification.is_read %} <span class="nc-notification-unread-dot" aria-label="Unread"></span>{% endif %} </a> {% endfor %} </div> {% else %} <div class="nc-notifications-page-empty">
         <h2>You're all caught up.</h2>
         <p>When someone shares your post or sends another supported update, it will appear here.</p>
