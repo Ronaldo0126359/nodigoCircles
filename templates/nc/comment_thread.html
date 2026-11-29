@@ -1,0 +1,392 @@
+{# templates/nc/comment_thread.html
+   Post media (photo / video) + inline comment section for the single-post page that notifications open.
+   Include it INSIDE {% block content %} of that page, under the post card:
+       {% with nc_thread_post_id = (post.post_id if post.post_id is defined else post.id), nc_thread_post = post %}{% include 'nc/comment_thread.html' %}{% endwith %}
+   Optional:
+       nc_thread_show_media = false   hide the media here (use it if your post card already shows the photo/video)
+       nc_thread_source = 'home'      page name sent in the X-NC-Page header (defaults to 'home')
+   It also brings the custom delete-confirmation dialog, so you do not need to include anything else.
+   Renders nothing when nc_thread_post_id is missing, so it is safe on non-post pages. #}
+{% if nc_thread_post_id %}
+<style>
+/* Inline comment section for a single post page (opened from a notification). */
+.nc-th {
+    margin-top: 16px;
+    padding: 18px 20px 16px;
+    border: 1px solid var(--line, #e6dff0);
+    border-radius: 18px;
+    background: var(--card, #fff);
+    color: var(--ink, #30263e);
+    scroll-margin-top: 16px;
+}
+
+/* Post media (same look as the home feed). Clicking a photo opens the photo viewer. */
+.nc-th-post { margin: 0 0 14px; }
+.nc-th-media {
+    overflow: hidden; border: 1px solid var(--line, #e6dff0);
+    border-radius: 13px; background: #17131d;
+}
+.nc-th-media a { display: block; }
+.nc-th-media img, .nc-th-media video {
+    display: block; width: 100%; max-width: 100%; max-height: 520px;
+    object-fit: contain; background: #17131d;
+}
+.nc-th-media img { cursor: zoom-in; }
+.nc-th-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.nc-th-head h2 { margin: 0; font-size: 17px; }
+.nc-th-count {
+    min-width: 22px; padding: 2px 8px; border-radius: 999px; text-align: center;
+    background: var(--paper, #f5f1f8); color: var(--muted, #81788f); font-size: 12px; font-weight: 750;
+}
+.nc-th-status { padding: 26px 8px; text-align: center; color: var(--muted, #81788f); font-size: 13px; }
+
+.nc-th-comment { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; }
+.nc-th-avatar {
+    flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center;
+    border-radius: 50%; background: var(--plum, #8066a5); color: #fff !important;
+    font-size: 12px; font-weight: 800; text-decoration: none !important;
+}
+.nc-th-body { flex: 1 1 auto; min-width: 0; }
+.nc-th-bubble {
+    display: inline-block; max-width: 100%; box-sizing: border-box;
+    padding: 9px 13px; border-radius: 18px; background: var(--paper, #f0f2f5);
+}
+.nc-th-name { display: block; color: var(--ink, #30263e); font-size: 13px; font-weight: 750; text-decoration: none; }
+.nc-th-name:hover { text-decoration: underline; }
+.nc-th-text { margin: 2px 0 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nc-th-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    margin: 3px 0 0 12px; color: var(--muted, #81788f); font-size: 12px;
+}
+.nc-th-action {
+    padding: 0; border: 0; background: transparent; color: var(--muted, #81788f);
+    font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.nc-th-action:hover { text-decoration: underline; color: var(--ink, #30263e); }
+.nc-th-action:disabled { opacity: .5; cursor: default; text-decoration: none; }
+
+.nc-th-edit textarea {
+    display: block; width: 100%; min-height: 64px; padding: 9px 12px; box-sizing: border-box;
+    border: 1px solid var(--line, #e6dff0); border-radius: 14px; resize: vertical;
+    background: var(--paper, #f0f2f5); color: var(--ink, #30263e); font: inherit; font-size: 14px;
+}
+.nc-th-edit textarea:focus { outline: 2px solid var(--plum, #8066a5); outline-offset: 1px; }
+.nc-th-edit-actions { display: flex; gap: 8px; margin-top: 6px; }
+.nc-th-edit-actions button {
+    padding: 6px 12px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--line, #e6dff0); background: var(--card, #fff); color: var(--ink, #30263e);
+}
+.nc-th-edit-actions .is-primary { background: var(--plum, #7957b9); border-color: var(--plum, #7957b9); color: #fff; }
+.nc-th-edit-actions button:disabled { opacity: .55; cursor: default; }
+
+.nc-th-composer {
+    display: flex; align-items: flex-end; gap: 8px;
+    margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line, #e6dff0);
+}
+.nc-th-box { position: relative; flex: 1 1 auto; min-width: 0; }
+.nc-th-composer textarea {
+    display: block; width: 100%; min-height: 42px; max-height: 140px; padding: 11px 15px; box-sizing: border-box;
+    resize: none; overflow-y: auto; border: 1px solid transparent; border-radius: 21px;
+    background: var(--paper, #f0f2f5); color: var(--ink, #30263e); font: inherit; font-size: 14px; line-height: 1.4;
+}
+.nc-th-composer textarea:focus { outline: none; border-color: var(--plum, #8066a5); }
+.nc-th-composer textarea::placeholder { color: var(--muted, #81788f); }
+.nc-th-counter {
+    position: absolute; right: 12px; bottom: -1px; transform: translateY(100%);
+    font-size: 10px; color: var(--muted, #81788f);
+}
+.nc-th-counter[hidden] { display: none; }
+.nc-th-send {
+    flex: 0 0 42px; width: 42px; height: 42px; display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: var(--plum, #7957b9); color: #fff; cursor: pointer;
+    transition: opacity .15s ease, transform .15s ease;
+}
+.nc-th-send svg { width: 18px; height: 18px; fill: currentColor; }
+.nc-th-send:disabled { opacity: .4; cursor: not-allowed; }
+.nc-th-send:not(:disabled):active { transform: scale(.94); }
+.nc-th-send:focus-visible { outline: 3px solid #a993df; outline-offset: 2px; }
+
+@media (max-width: 520px) {
+    .nc-th { padding: 14px 14px 12px; border-radius: 15px; }
+}
+</style>
+
+<section class="nc-th" id="comments" data-post-id="{{ nc_thread_post_id }}" data-page-source="{{ nc_thread_source|default('home', true) }}" aria-label="Comments">
+    {% set nc_p = nc_thread_post|default(post, true) %}
+    {% if (nc_thread_show_media is not defined or nc_thread_show_media) and nc_p and nc_p.media_path and nc_p.media_type %}
+    {% set nc_media_url = url_for('static', filename=nc_p.media_path) %}
+    <div class="nc-th-post" data-post-id="{{ nc_thread_post_id }}" data-feed-kind="post"
+         data-author="{{ nc_p.display_name or nc_p.username }}"
+         data-author-url="{{ url_for('nc_profile_details', username=nc_p.username) }}"
+         data-handle="@{{ nc_p.username }}{% if nc_p.created_at %} · {{ nc_p.created_at|user_datetime }}{% endif %}"
+         data-caption="{{ nc_p.content|default('', true) }}">
+        <div class="nc-post-media nc-th-media">
+            {% if nc_p.media_type|lower == 'image' %}
+            <a href="{{ nc_media_url }}" target="_blank" rel="noopener noreferrer">
+                <img src="{{ nc_media_url }}" alt="Post image" loading="lazy">
+            </a>
+            {% elif nc_p.media_type|lower == 'video' %}
+            <video controls playsinline preload="metadata">
+                <source src="{{ nc_media_url }}"> Your browser does not support video playback.
+            </video>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="nc-th-head">
+        <h2>Comments</h2>
+        <span class="nc-th-count" id="ncThCount">0</span>
+    </div>
+
+    <div class="nc-th-list" id="ncThList" aria-live="polite">
+        <div class="nc-th-status">Loading comments...</div>
+    </div>
+
+    <form class="nc-th-composer" id="ncThForm" autocomplete="off">
+        <div class="nc-th-box">
+            <textarea id="ncThInput" rows="1" maxlength="1000" placeholder="Write a comment..." aria-label="Write a comment"></textarea>
+            <span class="nc-th-counter" id="ncThCounter" hidden>0/1000</span>
+        </div>
+        <button type="submit" class="nc-th-send" id="ncThSend" aria-label="Post comment" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+    </form>
+</section>
+<script>
+(() => {
+    "use strict";
+    const root = document.getElementById("comments");
+    if (!root || root.dataset.ncThreadInit) return;
+    root.dataset.ncThreadInit = "1";
+
+    const postId = root.dataset.postId;
+    const pageSource = root.dataset.pageSource || "home";
+    const listEl = document.getElementById("ncThList");
+    const countEl = document.getElementById("ncThCount");
+    const form = document.getElementById("ncThForm");
+    const input = document.getElementById("ncThInput");
+    const sendBtn = document.getElementById("ncThSend");
+    const counterEl = document.getElementById("ncThCounter");
+    const MAX = 1000;
+
+    let comments = [];
+    let currentUserId = null;
+
+    const toast = message => {
+        if (typeof window.nodigo_circlesToast === "function") window.nodigo_circlesToast(message);
+        else console.log(message);
+    };
+    function make(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+    }
+    async function api(url, options = {}) {
+        const response = await fetch(url, { credentials: "same-origin", ...options });
+        let result = {};
+        try { result = await response.json(); }
+        catch (error) { throw new Error("The server returned an invalid response."); }
+        if (!response.ok || result.success === false) {
+            throw new Error(result.message || "Something went wrong. Please try again.");
+        }
+        return result;
+    }
+    function relativeTime(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+        if (seconds < 45) return "Just now";
+        if (seconds < 3600) return Math.max(1, Math.round(seconds / 60)) + " min";
+        if (seconds < 86400) return Math.round(seconds / 3600) + " hr";
+        if (seconds < 604800) return Math.round(seconds / 86400) + " d";
+        if (seconds < 31536000) return Math.round(seconds / 604800) + " wk";
+        return Math.round(seconds / 31536000) + " yr";
+    }
+    function fullDate(value) {
+        const date = new Date(value);
+        if (!value || Number.isNaN(date.getTime())) return "";
+        return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(date);
+    }
+    const initials = name => (name || "User").trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0)).join("").toUpperCase() || "U";
+
+    function syncCounts() {
+        countEl.textContent = String(comments.length);
+        // Keep any comment counter that exists on this page in sync.
+        const id = CSS.escape(String(postId));
+        document.querySelectorAll('.post[data-post-id="' + id + '"] .nc-comment-count, .nc-profile-post[data-post-id="' + id + '"] .nc-comment-count')
+            .forEach(node => { node.textContent = String(comments.length); });
+    }
+    function setStatus(message) { listEl.replaceChildren(make("div", "nc-th-status", message)); }
+
+    function buildComment(c) {
+        const row = make("article", "nc-th-comment");
+        row.dataset.commentId = String(c.id);
+        const avatar = make("a", "nc-th-avatar", initials(c.display_name || c.username));
+        avatar.href = c.profile_url || "#";
+        const body = make("div", "nc-th-body");
+        const bubble = make("div", "nc-th-bubble");
+        const name = make("a", "nc-th-name", c.display_name || c.username || "User");
+        name.href = c.profile_url || "#";
+        bubble.append(name, make("p", "nc-th-text", c.content || ""));
+        const meta = make("div", "nc-th-meta");
+        const time = make("span", "", relativeTime(c.created_at));
+        time.title = fullDate(c.created_at);
+        meta.append(time);
+        if (c.is_edited) meta.append(make("span", "", "Edited"));
+        if (currentUserId !== null && String(c.user_id) === String(currentUserId)) {
+            const edit = make("button", "nc-th-action", "Edit");
+            edit.type = "button"; edit.dataset.action = "edit";
+            const del = make("button", "nc-th-action", "Delete");
+            del.type = "button"; del.dataset.action = "delete";
+            meta.append(edit, del);
+        }
+        body.append(bubble, meta);
+        row.append(avatar, body);
+        return row;
+    }
+    function render() {
+        syncCounts();
+        if (!comments.length) { setStatus("No comments yet. Be the first to leave a note!"); return; }
+        const fragment = document.createDocumentFragment();
+        comments.forEach(c => fragment.appendChild(buildComment(c)));
+        listEl.replaceChildren(fragment);
+    }
+    async function load() {
+        setStatus("Loading comments...");
+        try {
+            const result = await api("/nc/posts/" + encodeURIComponent(postId) + "/comments");
+            comments = Array.isArray(result.comments) ? result.comments : [];
+            currentUserId = result.current_user_id ?? null;
+            render();
+        } catch (error) {
+            setStatus(error.message);
+        }
+    }
+
+    function syncSend() {
+        const length = input.value.length;
+        sendBtn.disabled = input.disabled || !input.value.trim();
+        counterEl.hidden = length < 900;
+        counterEl.textContent = length + "/" + MAX;
+    }
+    function autoGrow() {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 140) + "px";
+    }
+    input.addEventListener("input", () => { autoGrow(); syncSend(); });
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            if (!sendBtn.disabled) form.requestSubmit();
+        }
+    });
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const content = input.value.trim();
+        if (!content) return;
+        if (content.length > MAX) { toast("Comments cannot exceed 1,000 characters."); return; }
+        sendBtn.disabled = true;
+        input.disabled = true;
+        try {
+            const result = await api("/nc/posts/" + encodeURIComponent(postId) + "/comments", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-NC-Page": pageSource },
+                body: JSON.stringify({ content })
+            });
+            input.value = "";
+            autoGrow();
+            if (result.comment) { comments.push(result.comment); render(); }
+            else { await load(); }
+        } catch (error) {
+            toast(error.message);
+        } finally {
+            input.disabled = false;
+            syncSend();
+            input.focus();
+        }
+    });
+
+    listEl.addEventListener("click", async event => {
+        const button = event.target.closest("[data-action]");
+        if (!button) return;
+        const row = button.closest("[data-comment-id]");
+        const comment = row && comments.find(c => String(c.id) === row.dataset.commentId);
+        if (!comment) return;
+
+        if (button.dataset.action === "delete") {
+            const ask = typeof window.ncConfirm === "function"
+                ? window.ncConfirm({
+                    icon: "💬", eyebrow: "DELETE COMMENT", title: "Delete this comment?",
+                    message: "This can't be undone.", confirmText: "Delete comment", cancelText: "Keep it"
+                })
+                : Promise.resolve(window.confirm("Delete this comment?"));
+            if (!(await ask)) return;
+            button.disabled = true;
+            try {
+                await api("/nc/comments/" + encodeURIComponent(comment.id), { method: "DELETE" });
+                comments = comments.filter(c => String(c.id) !== String(comment.id));
+                render();
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+            return;
+        }
+
+        if (button.dataset.action === "edit") {
+            if (row.querySelector(".nc-th-edit")) return;
+            const bubble = row.querySelector(".nc-th-bubble");
+            const meta = row.querySelector(".nc-th-meta");
+            const box = make("div", "nc-th-edit");
+            const area = make("textarea");
+            area.maxLength = MAX;
+            area.value = comment.content || "";
+            const actions = make("div", "nc-th-edit-actions");
+            const save = make("button", "is-primary", "Save");
+            save.type = "button";
+            const cancel = make("button", "", "Cancel");
+            cancel.type = "button";
+            actions.append(save, cancel);
+            box.append(area, actions);
+            bubble.hidden = true; meta.hidden = true;
+            bubble.after(box);
+            area.focus();
+            area.setSelectionRange(area.value.length, area.value.length);
+            cancel.addEventListener("click", () => { box.remove(); bubble.hidden = false; meta.hidden = false; });
+            save.addEventListener("click", async () => {
+                const updated = area.value.trim();
+                if (!updated) { toast("A comment cannot be empty."); area.focus(); return; }
+                save.disabled = true;
+                save.textContent = "Saving...";
+                try {
+                    const result = await api("/nc/comments/" + encodeURIComponent(comment.id), {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json", "X-NC-Page": pageSource },
+                        body: JSON.stringify({ content: updated, source: pageSource })
+                    });
+                    const i = comments.findIndex(c => String(c.id) === String(comment.id));
+                    if (i !== -1) comments[i] = result.comment || { ...comments[i], content: updated, is_edited: true };
+                    render();
+                } catch (error) {
+                    toast(error.message);
+                    save.disabled = false;
+                    save.textContent = "Save";
+                }
+            });
+        }
+    });
+
+    syncSend();
+    load().then(() => {
+        // Coming from a notification (".../posts/12#comments"): bring the section into view.
+        if (location.hash === "#comments") root.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+})();
+</script>
+{# Custom delete confirmation: included here so the thread works on any page without extra setup. #}
+{% include 'nc/confirm_dialog.html' %}
+{% endif %}
