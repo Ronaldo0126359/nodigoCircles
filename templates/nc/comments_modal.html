@@ -1,0 +1,669 @@
+{# templates/nc/comments_modal.html
+   Shared "Leave a note" comments modal: CSS + dialog + JavaScript in one file.
+   Include it ONCE per page, INSIDE {% block content %} (anything outside a block is ignored in a child template):
+       {% include 'nc/comments_modal.html' %}
+   Optional, to force the page name sent in the X-NC-Page header:
+       {% with nc_comments_source='profile' %}{% include 'nc/comments_modal.html' %}{% endwith %}
+   Optional page helpers it will use if they exist: window.ncConfirm, window.nodigo_circlesToast. #}
+<style>
+/* ==========================================================
+   NODIGO CIRCLES — "LEAVE A NOTE" COMMENTS MODAL
+   ========================================================== */
+.nc-comments-dialog {
+    width: min(620px, calc(100vw - 28px));
+    max-width: none;
+    max-height: min(86vh, 760px);
+    padding: 0;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 20px;
+    color: var(--ink, #30283b);
+    background: var(--card, #fff);
+    box-shadow: 0 24px 85px rgba(20, 12, 34, .35);
+    overflow: hidden;
+}
+
+.nc-comments-dialog::backdrop {
+    background: rgba(22, 16, 31, .68);
+    backdrop-filter: blur(4px);
+}
+
+.nc-comments-shell {
+    display: flex;
+    flex-direction: column;
+    max-height: min(86vh, 760px);
+}
+
+.nc-comments-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--line, #e7e1ed);
+}
+
+.nc-comments-header h2 {
+    margin: 3px 0 0;
+    font-size: 20px;
+}
+
+.nc-comments-close {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 50%;
+    color: var(--ink, #30283b);
+    background: transparent;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.nc-comments-list {
+    flex: 1;
+    min-height: 150px;
+    max-height: 48vh;
+    overflow-y: auto;
+    padding: 16px 20px;
+}
+
+.nc-comments-status {
+    padding: 28px 12px;
+    color: var(--muted, #81788f);
+    text-align: center;
+    font-size: 13px;
+}
+
+.nc-comment {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line, #e7e1ed);
+}
+
+.nc-comment:last-child {
+    border-bottom: 0;
+}
+
+.nc-comment-avatar {
+    display: grid;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--plum, #8066a5);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.nc-comment-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.nc-comment-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+    font-size: 12px;
+}
+
+.nc-comment-meta a {
+    color: var(--ink, #30283b);
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.nc-comment-meta a:hover {
+    text-decoration: underline;
+}
+
+.nc-comment-time,
+.nc-comment-edited {
+    color: var(--muted, #81788f);
+    font-size: 11px;
+}
+
+/* Relative time ("2 hr") on its own line, directly under the name / date row. */
+.nc-comment-ago {
+    display: block;
+    margin: 0 0 6px;
+    color: var(--muted, #81788f);
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.nc-comment-content {
+    margin: 0;
+    color: var(--ink, #30283b);
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.nc-comment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.nc-comment-action {
+    padding: 0;
+    border: 0;
+    color: var(--muted, #81788f);
+    background: transparent;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nc-comment-action:hover {
+    color: var(--plum, #8066a5);
+    text-decoration: underline;
+}
+
+.nc-comment-edit-area {
+    width: 100%;
+    min-height: 76px;
+    margin-top: 5px;
+    padding: 10px;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 10px;
+    color: var(--ink, #30283b);
+    background: var(--paper, #faf9fc);
+    font: inherit;
+    font-size: 13px;
+    resize: vertical;
+}
+
+.nc-comment-edit-controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.nc-comment-edit-controls button {
+    padding: 7px 12px;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.nc-comments-composer {
+    padding: 15px 20px 18px;
+    border-top: 1px solid var(--line, #e7e1ed);
+    background: var(--card, #fff);
+}
+
+.nc-comments-composer textarea {
+    display: block;
+    width: 100%;
+    min-height: 82px;
+    padding: 12px;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 12px;
+    color: var(--ink, #30283b);
+    background: var(--paper, #faf9fc);
+    font: inherit;
+    font-size: 13px;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+.nc-comments-composer textarea:focus,
+.nc-comment-edit-area:focus {
+    outline: 2px solid var(--plum, #8066a5);
+    outline-offset: 1px;
+}
+
+.nc-comments-composer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.nc-comments-counter {
+    color: var(--muted, #81788f);
+    font-size: 11px;
+}
+
+.nc-comments-submit {
+    min-width: 110px;
+}
+
+.nc-comments-submit:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+/* The number shown on the "Leave a note" button of each post */
+.nc-comment-count {
+    margin-left: 3px;
+    font-size: 11px;
+    font-weight: 750;
+}
+
+@media (max-width: 520px) {
+    .nc-comments-dialog {
+        width: calc(100vw - 16px);
+        max-height: 90vh;
+        border-radius: 15px;
+    }
+
+    .nc-comments-shell {
+        max-height: 90vh;
+    }
+
+    .nc-comments-list {
+        max-height: 45vh;
+        padding: 12px 15px;
+    }
+
+    .nc-comments-header,
+    .nc-comments-composer {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+}
+</style>
+
+<!-- Nodigo Circles "Leave a note" comments dialog -->
+<dialog id="ncCommentsDialog" class="nc-comments-dialog" data-page-source="{{ nc_comments_source|default('', true) }}">
+    <div class="nc-comments-shell">
+        <div class="nc-comments-header">
+            <div>
+                <span class="eyebrow">COMMUNITY CONVERSATION</span>
+                <h2>Comments</h2>
+            </div>
+            <button type="button" class="nc-comments-close" id="ncCloseComments" aria-label="Close comments"> &times; </button>
+        </div>
+        <div class="nc-comments-list" id="ncCommentsList" aria-live="polite">
+            <div class="nc-comments-status">Loading comments...</div>
+        </div>
+        <form class="nc-comments-composer" id="ncCommentForm">
+            <textarea id="ncCommentContent" name="content" maxlength="1000" placeholder="Write a comment..." required></textarea>
+            <div class="nc-comments-composer-footer">
+                <span class="nc-comments-counter">
+                    <span id="ncCommentCharCount">0</span>/1000 </span>
+                <button type="submit" class="btn btn-primary nc-comments-submit" id="ncCommentSubmit"> Comment </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    "use strict";
+    if (window.ncCommentsModalInit) return;          // never bind twice
+    const dialog = document.getElementById("ncCommentsDialog");
+    const commentsList = document.getElementById("ncCommentsList");
+    const commentForm = document.getElementById("ncCommentForm");
+    const commentInput = document.getElementById("ncCommentContent");
+    const commentCounter = document.getElementById("ncCommentCharCount");
+    const commentSubmit = document.getElementById("ncCommentSubmit");
+    const closeButton = document.getElementById("ncCloseComments");
+    if (!dialog || !commentsList || !commentForm || !commentInput) {
+        console.error("Comments dialog is missing.");
+        return;
+    }
+    window.ncCommentsModalInit = true;
+
+    // "home" or "profile": set via data-page-source, otherwise detected from the page.
+    const pageSource = dialog.dataset.pageSource ||
+        (document.querySelector(".nc-profile-page") ? "profile" : "home");
+
+    let activePostId = null;
+    let currentUserId = null;
+    let comments = [];
+    let isLoading = false;
+
+    function showToast(message) {
+        if (typeof window.nodigo_circlesToast === "function") {
+            window.nodigo_circlesToast(message);
+        } else {
+            console.log(message);
+        }
+    }
+
+    // Uses the page's custom confirm dialog when available.
+    function confirmDelete() {
+        if (typeof window.ncConfirm === "function") {
+            return window.ncConfirm({
+                icon: "💬",
+                eyebrow: "DELETE COMMENT",
+                title: "Delete this comment?",
+                message: "This can't be undone.",
+                confirmText: "Delete comment",
+                cancelText: "Keep it"
+            });
+        }
+        return Promise.resolve(window.confirm("Delete this comment?"));
+    }
+
+    async function apiRequest(url, options = {}) {
+        const response = await fetch(url, {
+            credentials: "same-origin",
+            ...options,
+            headers: {
+                ...(options.headers || {}),
+            }
+        });
+        let result;
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error("The server returned an invalid response.");
+        }
+        if (!response.ok || result.success === false) {
+            throw new Error(result.message || "The request failed.");
+        }
+        return result;
+    }
+
+    function setStatus(message) {
+        commentsList.replaceChildren();
+        const status = document.createElement("div");
+        status.className = "nc-comments-status";
+        status.textContent = message;
+        commentsList.appendChild(status);
+    }
+
+    function getInitials(name) {
+        return (name || "User").trim().split(/\s+/).slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase() || "U";
+    }
+
+    function formatDate(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        return new Intl.DateTimeFormat("en-PH", {
+            timeZone: "Asia/Manila",
+            dateStyle: "medium",
+            timeStyle: "short"
+        }).format(date);
+    }
+
+    // Relative time shown under the name row: "Just now", "5 min", "2 hr", "3 d", "2 wk".
+    function relativeTime(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+        if (seconds < 45) return "Just now";
+        if (seconds < 3600) return Math.max(1, Math.round(seconds / 60)) + " min";
+        if (seconds < 86400) return Math.round(seconds / 3600) + " hr";
+        if (seconds < 604800) return Math.round(seconds / 86400) + " d";
+        if (seconds < 31536000) return Math.round(seconds / 604800) + " wk";
+        return Math.round(seconds / 31536000) + " yr";
+    }
+
+    // Keeps the number on every matching post card in sync (home feed and profile).
+    function updatePostCommentCount(postId, count) {
+        const id = CSS.escape(String(postId));
+        document.querySelectorAll(`.post[data-post-id="${id}"], .nc-profile-post[data-post-id="${id}"]`).forEach(card => {
+            const countElement = card.querySelector(".nc-comment-count");
+            if (countElement) {
+                countElement.textContent = String(count);
+            }
+        });
+    }
+
+    function createCommentElement(comment) {
+        const article = document.createElement("article");
+        article.className = "nc-comment";
+        article.dataset.commentId = String(comment.id);
+        const avatar = document.createElement("div");
+        avatar.className = "nc-comment-avatar";
+        avatar.textContent = getInitials(comment.display_name);
+        const main = document.createElement("div");
+        main.className = "nc-comment-main";
+        const meta = document.createElement("div");
+        meta.className = "nc-comment-meta";
+        const profileLink = document.createElement("a");
+        profileLink.href = comment.profile_url || "#";
+        profileLink.textContent = comment.display_name || comment.username || "User";
+        const username = document.createElement("span");
+        username.className = "nc-comment-time";
+        username.textContent = `@${comment.username || "user"}`;
+        const time = document.createElement("span");
+        time.className = "nc-comment-time";
+        time.textContent = formatDate(comment.created_at);
+        meta.append(profileLink, username, time);
+        if (comment.is_edited) {
+            const edited = document.createElement("span");
+            edited.className = "nc-comment-edited";
+            edited.textContent = "Edited";
+            meta.appendChild(edited);
+        }
+        const content = document.createElement("p");
+        content.className = "nc-comment-content";
+        content.textContent = comment.content || "";
+        const ago = document.createElement("span");
+        ago.className = "nc-comment-ago";
+        ago.textContent = relativeTime(comment.created_at);
+        ago.title = formatDate(comment.created_at);
+        main.append(meta, ago, content);
+        if (currentUserId !== null && String(comment.user_id) === String(currentUserId)) {
+            const actions = document.createElement("div");
+            actions.className = "nc-comment-actions";
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.className = "nc-comment-action";
+            editButton.dataset.action = "edit";
+            editButton.textContent = "Edit";
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "nc-comment-action";
+            deleteButton.dataset.action = "delete";
+            deleteButton.textContent = "Delete";
+            actions.append(editButton, deleteButton);
+            main.appendChild(actions);
+        }
+        article.append(avatar, main);
+        return article;
+    }
+
+    function renderComments() {
+        commentsList.replaceChildren();
+        if (!comments.length) {
+            setStatus("No comments yet. Be the first to leave a note!");
+            return;
+        }
+        const fragment = document.createDocumentFragment();
+        comments.forEach(comment => {
+            fragment.appendChild(createCommentElement(comment));
+        });
+        commentsList.appendChild(fragment);
+    }
+
+    async function loadComments(postId) {
+        if (isLoading) return;
+        isLoading = true;
+        setStatus("Loading comments...");
+        try {
+            const result = await apiRequest(`/nc/posts/${encodeURIComponent(postId)}/comments`);
+            comments = Array.isArray(result.comments) ? result.comments : [];
+            currentUserId = result.current_user_id ?? null;
+            renderComments();
+            updatePostCommentCount(postId, result.count ?? comments.length);
+        } catch (error) {
+            setStatus(error.message);
+            showToast(error.message);
+        } finally {
+            isLoading = false;
+        }
+    }
+
+    // Open the dialog from any "Leave a note" button on the page.
+    document.addEventListener("click", async event => {
+        const button = event.target.closest && event.target.closest(".nc-open-comments");
+        if (!button) return;
+        event.preventDefault();
+        const postId = button.dataset.postId;
+        if (!postId) {
+            showToast("The post ID is missing.");
+            return;
+        }
+        activePostId = postId;
+        commentInput.value = "";
+        if (commentCounter) commentCounter.textContent = "0";
+        comments = [];
+        currentUserId = null;
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+        await loadComments(postId);
+    });
+
+    // Submit a new comment.
+    commentForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!activePostId) return;
+        const content = commentInput.value.trim();
+        if (!content) {
+            showToast("Write something before submitting.");
+            commentInput.focus();
+            return;
+        }
+        if (content.length > 1000) {
+            showToast("Comments cannot exceed 1,000 characters.");
+            return;
+        }
+        commentSubmit.disabled = true;
+        commentSubmit.textContent = "Posting...";
+        try {
+            const result = await apiRequest(`/nc/posts/${encodeURIComponent(activePostId)}/comments`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-NC-Page": pageSource
+                },
+                body: JSON.stringify({
+                    content
+                })
+            });
+            commentInput.value = "";
+            if (commentCounter) commentCounter.textContent = "0";
+            await loadComments(activePostId);
+            commentsList.scrollTop = commentsList.scrollHeight;
+            showToast(result.message || "Comment added.");
+        } catch (error) {
+            showToast(error.message);
+        } finally {
+            commentSubmit.disabled = false;
+            commentSubmit.textContent = "Comment";
+        }
+    });
+
+    // Character counter.
+    commentInput.addEventListener("input", () => {
+        if (commentCounter) {
+            commentCounter.textContent = commentInput.value.length;
+        }
+    });
+
+    // Edit or delete a comment.
+    commentsList.addEventListener("click", async event => {
+        const actionButton = event.target.closest("[data-action]");
+        if (!actionButton) return;
+        const commentElement = actionButton.closest("[data-comment-id]");
+        if (!commentElement) return;
+        const commentId = commentElement.dataset.commentId;
+        const action = actionButton.dataset.action;
+        const comment = comments.find(item => String(item.id) === String(commentId));
+        if (!comment) return;
+
+        if (action === "delete") {
+            const confirmed = await confirmDelete();
+            if (!confirmed) return;
+            actionButton.disabled = true;
+            try {
+                await apiRequest(`/nc/comments/${commentId}`, {
+                    method: "DELETE"
+                });
+                await loadComments(activePostId);
+                showToast("Comment deleted.");
+            } catch (error) {
+                showToast(error.message);
+                actionButton.disabled = false;
+            }
+            return;
+        }
+
+        if (action === "edit") {
+            if (commentElement.querySelector(".nc-comment-edit-area")) return;
+            const contentElement = commentElement.querySelector(".nc-comment-content");
+            if (!contentElement) return;
+            const editArea = document.createElement("textarea");
+            editArea.className = "nc-comment-edit-area";
+            editArea.maxLength = 1000;
+            editArea.value = comment.content;
+            const controls = document.createElement("div");
+            controls.className = "nc-comment-edit-controls";
+            const saveButton = document.createElement("button");
+            saveButton.type = "button";
+            saveButton.className = "btn btn-primary";
+            saveButton.textContent = "Save changes";
+            const cancelButton = document.createElement("button");
+            cancelButton.type = "button";
+            cancelButton.className = "btn btn-secondary";
+            cancelButton.textContent = "Cancel";
+            controls.append(saveButton, cancelButton);
+            contentElement.hidden = true;
+            contentElement.after(editArea, controls);
+            editArea.focus();
+            cancelButton.addEventListener("click", () => {
+                editArea.remove();
+                controls.remove();
+                contentElement.hidden = false;
+            });
+            saveButton.addEventListener("click", async () => {
+                const updatedContent = editArea.value.trim();
+                if (!updatedContent) {
+                    showToast("A comment cannot be empty.");
+                    return;
+                }
+                saveButton.disabled = true;
+                try {
+                    await apiRequest(`/nc/comments/${commentId}`, {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-NC-Page": pageSource
+                        },
+                        body: JSON.stringify({
+                            content: updatedContent,
+                            source: pageSource
+                        })
+                    });
+                    await loadComments(activePostId);
+                    showToast("Comment updated.");
+                } catch (error) {
+                    showToast(error.message);
+                    saveButton.disabled = false;
+                }
+            });
+        }
+    });
+
+    function closeDialog() {
+        if (dialog.open) dialog.close();
+    }
+    closeButton?.addEventListener("click", closeDialog);
+    dialog.addEventListener("click", event => {
+        if (event.target === dialog) closeDialog();
+    });
+})();
+</script>

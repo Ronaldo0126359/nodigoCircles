@@ -1,6 +1,55 @@
-{% extends "nc/base.html" %} {% block title %}Post by {{ post.display_name }} | Nodigo Circles{% endblock %} {% block content %} <section class="card pad">
+{% extends "nc/base.html" %} {% block title %}Post by {{ post.display_name }} | Nodigo Circles{% endblock %}
+
+{% block head %}
+<style>
+    /* Photo / video shown inside the post card (same look as the home feed). */
+    .nc-post-detail .nc-post-media {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        margin: 0 0 16px;
+        box-sizing: border-box;
+        overflow: hidden;
+        border: 1px solid var(--line, #e6dff0);
+        border-radius: 13px;
+        background: #17131d;
+    }
+
+    .nc-post-detail .nc-post-media a {
+        display: block;
+    }
+
+    .nc-post-detail .nc-post-media img,
+    .nc-post-detail .nc-post-media video {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        max-height: 520px;
+        object-fit: contain;
+        margin: 0;
+        background: #17131d;
+    }
+
+    .nc-post-detail .nc-post-media img {
+        cursor: zoom-in;
+    }
+
+    /* Keep the caption close to the media when both exist. */
+    .nc-post-detail .post-copy {
+        margin: 20px 0 14px;
+    }
+
+    .nc-post-detail .post-copy:empty {
+        display: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="card pad">
     <a href="{{ url_for('nodigocircles_home_feed') }}" style="display:inline-block; margin-bottom:18px; text-decoration:none;"> ← Back to Community Feed </a>
-    <article class="card post" style="padding:20px;">
+
+    <article class="card post nc-post-detail" style="padding:20px;" data-post-id="{{ post.id }}" data-feed-kind="post">
         <div class="post-header">
             <span class="avatar avatar-plum">
                 {{ post.display_name[:2]|upper }}
@@ -14,20 +63,44 @@
                         {{ post.post_type|title }}
                     </span>
                 </div>
-                <div class="post-time"> @{{ post.username }} {% if post.created_at %} · {{ post.created_at|user_datetime  }}{% endif %} </div>
+                <div class="post-time"> @{{ post.username }} {% if post.created_at %} · {{ post.created_at|user_datetime }}{% endif %} </div>
             </div>
         </div>
-        <div class="post-copy" style="white-space:pre-wrap; overflow-wrap:anywhere; margin:20px 0;">
-            {{ post.content }}
+
+        <!-- CAPTION -->
+        {% if post.content %}
+        <div class="post-copy" style="white-space:pre-wrap; overflow-wrap:anywhere;">{{ post.content }}</div>
+        {% endif %}
+
+        <!-- PHOTO / VIDEO (same card as the text) -->
+        {% if post.media_path and post.media_type %}
+        {% set media_url = url_for('static', filename=post.media_path) %}
+        <div class="nc-post-media" style="{% if not post.content %}margin-top:20px;{% endif %}">
+            {% if post.media_type|lower == 'image' %}
+            <a href="{{ media_url }}" target="_blank" rel="noopener noreferrer">
+                <img src="{{ media_url }}" alt="Post image" loading="lazy">
+            </a>
+            {% elif post.media_type|lower == 'video' %}
+            <video controls playsinline preload="metadata">
+                <source src="{{ media_url }}"> Your browser does not support video playback.
+            </video>
+            {% endif %}
         </div>
+        {% endif %}
+
         <div class="post-stats">
             <span>↗ <b>{{ post.share_count }}</b> shares </span>
         </div>
-        <div class="post-actions"> {% if post.user_id == current_user_id %} <button type="button" class="action" disabled> ✓ <span>Your post</span>
+
+        <div class="post-actions"> {% if post.user_id == current_user_id %} <button type="button" class="action" disabled hidden="true"> ✓ <span>Your post</span>
             </button> {% elif post.shared_by_me %} <button type="button" class="action" disabled> ✓ <span>Already passed on</span>
             </button> {% else %} <form method="post" action="{{ url_for('nc_share_post', post_id=post.id) }}">
                 <button type="submit" class="action"> ↗ <span>Pass It On</span>
                 </button>
             </form> {% endif %} </div>
     </article>
-</section> {% endblock %}
+
+    {# nc_thread_show_media = false: the photo is already inside the post card above. #}
+    {% with nc_thread_post_id = (post.post_id if post.post_id is defined else post.id), nc_thread_post = post, nc_thread_show_media = false %}{% include 'nc/comment_thread.html' %}{% endwith %}
+</section>
+{% endblock %}

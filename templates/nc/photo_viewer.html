@@ -1,0 +1,1219 @@
+{# templates/nc/photo_viewer.html
+    Facebook-style photo viewer with inline comments (home feed + profile).
+    Include it ONCE in base.html, just before </body>:  {% include 'nc/photo_viewer.html' %}
+    Do not include it from child templates or paste it into them. #} <style>
+    /** Facebook-style photo viewer with inline comments | Updated: Nov 26, 2026 **/
+    .nc-post-media a>img {
+        cursor: zoom-in;
+    }
+
+    body.nc-mv-open {
+        overflow: hidden;
+    }
+
+    .nc-mv {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: #000;
+        color: #fff;
+        overflow: hidden;
+    }
+
+    .nc-mv::backdrop {
+        background: #000;
+    }
+
+    .nc-mv[open] {
+        animation: ncMvIn .18s ease-out;
+    }
+
+    @keyframes ncMvIn {
+        from {
+            opacity: 0;
+        }
+
+        to {
+            opacity: 1;
+        }
+    }
+
+    .nc-mv-shell {
+        display: flex;
+        width: 100%;
+        height: 100%;
+    }
+
+    /* ---------- LEFT: photo stage ---------- */
+    .nc-mv-stage {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: #000;
+        touch-action: none;
+        user-select: none;
+    }
+
+    .nc-mv-img {
+        display: block;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        transform-origin: center center;
+        -webkit-user-drag: none;
+        will-change: transform;
+        cursor: zoom-in;
+    }
+
+    .nc-mv-stage.is-zoomed .nc-mv-img {
+        cursor: grab;
+    }
+
+    .nc-mv-stage.is-dragging .nc-mv-img {
+        cursor: grabbing;
+    }
+
+    .nc-mv-img.is-loading {
+        opacity: 0;
+    }
+
+    .nc-mv-spinner {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 42px;
+        height: 42px;
+        margin: -21px 0 0 -21px;
+        border: 4px solid rgba(255, 255, 255, .2);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: ncMvSpin .8s linear infinite;
+    }
+
+    .nc-mv-spinner[hidden] {
+        display: none;
+    }
+
+    @keyframes ncMvSpin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .nc-mv-close,
+    .nc-mv-nav {
+        position: absolute;
+        z-index: 5;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .14);
+        color: #fff;
+        cursor: pointer;
+        transition: background .15s ease;
+    }
+
+    .nc-mv-close:hover,
+    .nc-mv-nav:hover {
+        background: rgba(255, 255, 255, .28);
+    }
+
+    .nc-mv-close:focus-visible,
+    .nc-mv-nav:focus-visible,
+    .nc-mv-tool:focus-visible,
+    .nc-mv-send:focus-visible {
+        outline: 3px solid #a993df;
+        outline-offset: 2px;
+    }
+
+    .nc-mv-close {
+        top: 14px;
+        left: 14px;
+        width: 42px;
+        height: 42px;
+        font-size: 26px;
+        line-height: 1;
+    }
+
+    .nc-mv-nav {
+        top: 50%;
+        width: 46px;
+        height: 46px;
+        margin-top: -23px;
+        font-size: 30px;
+        line-height: 1;
+    }
+
+    .nc-mv-nav[hidden] {
+        display: none;
+    }
+
+    .nc-mv-prev {
+        left: 16px;
+    }
+
+    .nc-mv-next {
+        right: 16px;
+    }
+
+    .nc-mv-counter {
+        position: absolute;
+        top: 22px;
+        left: 50%;
+        z-index: 5;
+        transform: translateX(-50%);
+        padding: 5px 13px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, .55);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .nc-mv-counter[hidden] {
+        display: none;
+    }
+
+    .nc-mv-toolbar {
+        position: absolute;
+        left: 50%;
+        bottom: 18px;
+        z-index: 5;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, .55);
+        backdrop-filter: blur(6px);
+    }
+
+    .nc-mv-tool {
+        min-width: 36px;
+        height: 36px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #fff;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .nc-mv-tool:hover {
+        background: rgba(255, 255, 255, .18);
+    }
+
+    .nc-mv-zoom-label {
+        min-width: 46px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    /* ---------- RIGHT: details + comments ---------- */
+    .nc-mv-panel {
+        flex: 0 0 390px;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--card, #fff);
+        color: var(--ink, #30263e);
+    }
+
+    .nc-mv-panel-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 18px 12px;
+        border-bottom: 1px solid var(--line, #e7e1ed);
+    }
+
+    .nc-mv-who {
+        min-width: 0;
+    }
+
+    .nc-mv-author {
+        display: block;
+        color: inherit;
+        font-weight: 750;
+        font-size: 14px;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-mv-author:hover {
+        text-decoration: underline;
+    }
+
+    .nc-mv-meta {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted, #81788f);
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-mv-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .nc-mv-caption {
+        margin: 0;
+        padding: 14px 18px 4px;
+        font-size: 14px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-mv-caption[hidden] {
+        display: none;
+    }
+
+    .nc-mv-stats {
+        margin: 10px 18px 0;
+        padding: 10px 0 8px;
+        border-top: 1px solid var(--line, #e7e1ed);
+        color: var(--muted, #81788f);
+        font-size: 13px;
+        font-weight: 650;
+    }
+
+    .nc-mv-comments {
+        padding: 4px 18px 14px;
+    }
+
+    .nc-mv-status {
+        padding: 26px 8px;
+        color: var(--muted, #81788f);
+        text-align: center;
+        font-size: 13px;
+    }
+
+    .nc-mv-comment {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 6px 0;
+    }
+
+    .nc-mv-c-avatar {
+        flex: 0 0 34px;
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: var(--plum, #8066a5);
+        color: #fff !important;
+        font-size: 12px;
+        font-weight: 800;
+        text-decoration: none !important;
+    }
+
+    .nc-mv-c-body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .nc-mv-c-bubble {
+        display: inline-block;
+        max-width: 100%;
+        padding: 8px 12px;
+        border-radius: 18px;
+        background: var(--paper, #f0f2f5);
+        box-sizing: border-box;
+    }
+
+    .nc-mv-c-name {
+        display: block;
+        color: var(--ink, #30263e);
+        font-size: 13px;
+        font-weight: 750;
+        text-decoration: none;
+    }
+
+    .nc-mv-c-name:hover {
+        text-decoration: underline;
+    }
+
+    .nc-mv-c-text {
+        margin: 2px 0 0;
+        font-size: 14px;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-mv-c-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        margin: 3px 0 0 12px;
+        font-size: 12px;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-mv-c-action {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--muted, #81788f);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .nc-mv-c-action:hover {
+        text-decoration: underline;
+        color: var(--ink, #30263e);
+    }
+
+    .nc-mv-c-action:disabled {
+        opacity: .5;
+        cursor: default;
+        text-decoration: none;
+    }
+
+    .nc-mv-c-edit {
+        margin-top: 2px;
+    }
+
+    .nc-mv-c-edit textarea {
+        display: block;
+        width: 100%;
+        min-height: 64px;
+        padding: 9px 12px;
+        box-sizing: border-box;
+        border: 1px solid var(--line, #e7e1ed);
+        border-radius: 14px;
+        resize: vertical;
+        background: var(--paper, #f0f2f5);
+        color: var(--ink, #30263e);
+        font: inherit;
+        font-size: 14px;
+    }
+
+    .nc-mv-c-edit textarea:focus {
+        outline: 2px solid var(--plum, #8066a5);
+        outline-offset: 1px;
+    }
+
+    .nc-mv-c-edit-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 6px;
+    }
+
+    .nc-mv-c-edit-actions button {
+        padding: 6px 12px;
+        border-radius: 8px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid var(--line, #e7e1ed);
+        background: var(--card, #fff);
+        color: var(--ink, #30263e);
+    }
+
+    .nc-mv-c-edit-actions .is-primary {
+        background: var(--plum, #7957b9);
+        border-color: var(--plum, #7957b9);
+        color: #fff;
+    }
+
+    .nc-mv-c-edit-actions button:disabled {
+        opacity: .55;
+        cursor: default;
+    }
+
+    /* composer pinned to the bottom of the panel */
+    .nc-mv-composer {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        padding: 12px 14px 14px;
+        border-top: 1px solid var(--line, #e7e1ed);
+        background: var(--card, #fff);
+    }
+
+    .nc-mv-composer-box {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .nc-mv-composer textarea {
+        display: block;
+        width: 100%;
+        min-height: 40px;
+        max-height: 120px;
+        padding: 10px 14px;
+        box-sizing: border-box;
+        resize: none;
+        overflow-y: auto;
+        border: 1px solid transparent;
+        border-radius: 20px;
+        background: var(--paper, #f0f2f5);
+        color: var(--ink, #30263e);
+        font: inherit;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    .nc-mv-composer textarea:focus {
+        outline: none;
+        border-color: var(--plum, #8066a5);
+    }
+
+    .nc-mv-composer textarea::placeholder {
+        color: var(--muted, #81788f);
+    }
+
+    .nc-mv-composer-count {
+        position: absolute;
+        right: 12px;
+        bottom: -1px;
+        transform: translateY(100%);
+        font-size: 10px;
+        color: var(--muted, #81788f);
+    }
+
+    .nc-mv-composer-count[hidden] {
+        display: none;
+    }
+
+    .nc-mv-send {
+        flex: 0 0 40px;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 50%;
+        background: var(--plum, #7957b9);
+        color: #fff;
+        cursor: pointer;
+        transition: opacity .15s ease, transform .15s ease;
+    }
+
+    .nc-mv-send svg {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
+    }
+
+    .nc-mv-send:disabled {
+        opacity: .4;
+        cursor: not-allowed;
+    }
+
+    .nc-mv-send:not(:disabled):active {
+        transform: scale(.94);
+    }
+
+    /* ---------- Mobile: photo on top, comments below ---------- */
+    @media (max-width: 900px) {
+        .nc-mv-shell {
+            flex-direction: column;
+        }
+
+        .nc-mv-stage {
+            flex: 0 0 42%;
+        }
+
+        .nc-mv-panel {
+            flex: 1 1 auto;
+            border-top: 1px solid var(--line, #e7e1ed);
+        }
+
+        .nc-mv-panel-head {
+            padding: 10px 14px 8px;
+        }
+
+        .nc-mv-caption {
+            padding: 10px 14px 2px;
+        }
+
+        .nc-mv-stats {
+            margin: 8px 14px 0;
+        }
+
+        .nc-mv-comments {
+            padding: 2px 14px 10px;
+        }
+
+        .nc-mv-toolbar {
+            bottom: 8px;
+            transform: translateX(-50%) scale(.9);
+        }
+
+        .nc-mv-nav {
+            width: 38px;
+            height: 38px;
+            margin-top: -19px;
+        }
+
+        .nc-mv-close {
+            top: 8px;
+            left: 8px;
+            width: 38px;
+            height: 38px;
+        }
+    }
+
+    /** End photo viewer **/
+</style>
+<!-- Facebook-style photo viewer with inline comments --><dialog id="ncMediaViewer" class="nc-mv" aria-label="Photo viewer">
+    <div class="nc-mv-shell">
+        <div class="nc-mv-stage" id="ncMvStage">
+            <button type="button" class="nc-mv-close" id="ncMvClose" aria-label="Close photo viewer">&times;</button>
+            <div class="nc-mv-counter" id="ncMvCounter" hidden></div>
+            <button type="button" class="nc-mv-nav nc-mv-prev" id="ncMvPrev" aria-label="Previous photo">&#8249;</button>
+            <button type="button" class="nc-mv-nav nc-mv-next" id="ncMvNext" aria-label="Next photo">&#8250;</button>
+            <img class="nc-mv-img is-loading" id="ncMvImg" alt="" draggable="false">
+            <div class="nc-mv-spinner" id="ncMvSpinner" hidden></div>
+            <div class="nc-mv-toolbar" role="toolbar" aria-label="Photo tools">
+                <button type="button" class="nc-mv-tool" id="ncMvZoomOut" aria-label="Zoom out">&minus;</button>
+                <span class="nc-mv-zoom-label" id="ncMvZoomLabel">100%</span>
+                <button type="button" class="nc-mv-tool" id="ncMvZoomIn" aria-label="Zoom in">+</button>
+                <button type="button" class="nc-mv-tool" id="ncMvZoomReset">Fit</button>
+                <a class="nc-mv-tool" id="ncMvOriginal" href="#" target="_blank" rel="noopener noreferrer">&#8599; Original</a>
+            </div>
+        </div>
+        <aside class="nc-mv-panel" aria-label="Post details and comments">
+            <div class="nc-mv-panel-head">
+                <a class="nc-profile-link nc-feed-avatar-link" id="ncMvAvatarLink" href="#" aria-label="View profile" title="View profile">
+                    <span class="avatar avatar-plum" id="ncMvAvatar">NC</span>
+                </a>
+                <div class="nc-mv-who">
+                    <a class="nc-mv-author" id="ncMvAuthor" href="#">Nodigo member</a>
+                    <span class="nc-mv-meta" id="ncMvMeta"></span>
+                </div>
+            </div>
+            <div class="nc-mv-scroll" id="ncMvScroll">
+                <p class="nc-mv-caption" id="ncMvCaption" hidden></p>
+                <div class="nc-mv-stats" id="ncMvStats">0 comments</div>
+                <div class="nc-mv-comments" id="ncMvCommentList" aria-live="polite"></div>
+            </div>
+            <form class="nc-mv-composer" id="ncMvForm" autocomplete="off">
+                <div class="nc-mv-composer-box">
+                    <textarea id="ncMvInput" rows="1" maxlength="1000" placeholder="Write a comment..." aria-label="Write a comment"></textarea>
+                    <span class="nc-mv-composer-count" id="ncMvCount" hidden>0/1000</span>
+                </div>
+                <button type="submit" class="nc-mv-send" id="ncMvSend" aria-label="Post comment" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
+                    </svg>
+                </button>
+            </form>
+        </aside>
+    </div>
+</dialog>
+<script>
+    (() => {
+        "use strict";
+        if (window.ncPhotoViewerInit) return;
+        const dlg = document.getElementById("ncMediaViewer");
+        if (!dlg) return;
+        window.ncPhotoViewerInit = true;
+        const $ = id => document.getElementById(id);
+        const stage = $("ncMvStage"),
+            img = $("ncMvImg"),
+            spinner = $("ncMvSpinner"),
+            counter = $("ncMvCounter"),
+            prevBtn = $("ncMvPrev"),
+            nextBtn = $("ncMvNext"),
+            zoomLabel = $("ncMvZoomLabel"),
+            originalLink = $("ncMvOriginal"),
+            avatar = $("ncMvAvatar"),
+            avatarLink = $("ncMvAvatarLink"),
+            authorEl = $("ncMvAuthor"),
+            metaEl = $("ncMvMeta"),
+            captionEl = $("ncMvCaption"),
+            scrollBox = $("ncMvScroll"),
+            statsEl = $("ncMvStats"),
+            listEl = $("ncMvCommentList"),
+            form = $("ncMvForm"),
+            input = $("ncMvInput"),
+            sendBtn = $("ncMvSend"),
+            countEl = $("ncMvCount");
+        const MIN_ZOOM = 1,
+            MAX_ZOOM = 5,
+            MAX_COMMENT = 1000;
+        const pageSource = document.querySelector(".nc-profile-page") ? "profile" : "home";
+        let items = [],
+            index = 0,
+            scale = 1,
+            tx = 0,
+            ty = 0,
+            drag = null;
+        let comments = [],
+            currentUserId = null,
+            activePostId = null,
+            loadToken = 0;
+        const clean = text => (text || "").replace(/\s+/g, " ").trim();
+        const toast = message => {
+            if (typeof window.nodigo_circlesToast === "function") window.nodigo_circlesToast(message);
+            else console.log(message);
+        };
+
+        function make(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text != null) node.textContent = text;
+            return node;
+        }
+        /* =========================================================
+           PHOTO: collect, zoom, pan
+           ========================================================= */
+        // Only the photos that belong to the SAME post as the clicked photo.
+        // (Never the whole feed: next/previous must not jump into other people's posts.)
+        function collect(imgEl) {
+            const post = imgEl.closest(".post, .nc-profile-post");
+            if (!post) {
+                items = [];
+                return;
+            }
+            items = [...post.querySelectorAll(".nc-post-media a > img")].map(el => ({
+                el,
+                src: el.currentSrc || el.src,
+                post
+            }));
+        }
+
+        function applyTransform(animate) {
+            img.style.transition = animate ? "transform .18s ease" : "none";
+            img.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+            stage.classList.toggle("is-zoomed", scale > 1);
+            zoomLabel.textContent = Math.round(scale * 100) + "%";
+        }
+
+        function clampPan() {
+            if (scale <= 1) {
+                tx = 0;
+                ty = 0;
+                return;
+            }
+            const maxX = Math.max(0, (img.offsetWidth * scale - stage.clientWidth) / 2);
+            const maxY = Math.max(0, (img.offsetHeight * scale - stage.clientHeight) / 2);
+            tx = Math.min(maxX, Math.max(-maxX, tx));
+            ty = Math.min(maxY, Math.max(-maxY, ty));
+        }
+
+        function setZoom(next, clientX, clientY) {
+            next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
+            if (next === scale) return;
+            if (clientX != null) {
+                const rect = stage.getBoundingClientRect();
+                const px = clientX - (rect.left + rect.width / 2);
+                const py = clientY - (rect.top + rect.height / 2);
+                const ratio = next / scale;
+                tx = px - (px - tx) * ratio;
+                ty = py - (py - ty) * ratio;
+            } else {
+                tx *= next / scale;
+                ty *= next / scale;
+            }
+            scale = next;
+            clampPan();
+            applyTransform(true);
+        }
+
+        function resetZoom() {
+            scale = 1;
+            tx = 0;
+            ty = 0;
+            applyTransform(true);
+        }
+        /* =========================================================
+           POST DETAILS (right panel header)
+           ========================================================= */
+        function renderInfo(post) {
+            const isShare = post.dataset.feedKind === "share";
+            let nameLink, metaText, captionNode;
+            if (isShare) {
+                const line = post.querySelector(".nc-original-author-line");
+                nameLink = line && line.querySelector("strong a");
+                metaText = clean(line && line.querySelector("small") && line.querySelector("small").textContent);
+                captionNode = post.querySelector(".nc-original-post .post-copy");
+            } else {
+                nameLink = post.querySelector(".post-author");
+                metaText = clean(post.querySelector(".post-time") && post.querySelector(".post-time").textContent);
+                captionNode = post.querySelector(":scope > .post-copy");
+            }
+            const name = clean(nameLink && nameLink.textContent) || "Nodigo member";
+            const href = (nameLink && nameLink.href) || "#";
+            authorEl.textContent = name;
+            authorEl.href = href;
+            avatar.textContent = name.charAt(0).toUpperCase();
+            avatarLink.href = href;
+            metaEl.textContent = metaText;
+            const caption = captionNode ? captionNode.textContent.trim() : "";
+            captionEl.textContent = caption;
+            captionEl.hidden = !caption;
+        }
+        /* =========================================================
+           COMMENTS (same endpoints as the comments dialog)
+           ========================================================= */
+        async function api(url, options = {}) {
+            const response = await fetch(url, {
+                credentials: "same-origin",
+                ...options
+            });
+            let result = {};
+            try {
+                result = await response.json();
+            } catch (error) {
+                throw new Error("The server returned an invalid response.");
+            }
+            if (!response.ok || result.success === false) {
+                throw new Error(result.message || "Something went wrong. Please try again.");
+            }
+            return result;
+        }
+
+        function relativeTime(value) {
+            if (!value) return "";
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return "";
+            const seconds = Math.round((Date.now() - date.getTime()) / 1000);
+            if (seconds < 45) return "Just now";
+            if (seconds < 3600) return Math.max(1, Math.round(seconds / 60)) + "m";
+            if (seconds < 86400) return Math.round(seconds / 3600) + "h";
+            if (seconds < 604800) return Math.round(seconds / 86400) + "d";
+            return new Intl.DateTimeFormat("en-PH", {
+                timeZone: "Asia/Manila",
+                dateStyle: "medium"
+            }).format(date);
+        }
+
+        function fullDate(value) {
+            const date = new Date(value);
+            if (!value || Number.isNaN(date.getTime())) return "";
+            return new Intl.DateTimeFormat("en-PH", {
+                timeZone: "Asia/Manila",
+                dateStyle: "medium",
+                timeStyle: "short"
+            }).format(date);
+        }
+        const initials = name => clean(name).split(" ").slice(0, 2).map(w => w.charAt(0)).join("").toUpperCase() || "U";
+
+        function updateCounts() {
+            const n = comments.length;
+            statsEl.textContent = n + (n === 1 ? " comment" : " comments");
+            if (!activePostId) return;
+            const id = CSS.escape(String(activePostId));
+            document.querySelectorAll('.post[data-post-id="' + id + '"] .nc-comment-count, .nc-profile-post[data-post-id="' + id + '"] .nc-comment-count').forEach(node => {
+                node.textContent = String(n);
+            });
+        }
+
+        function setStatus(message) {
+            listEl.replaceChildren(make("div", "nc-mv-status", message));
+        }
+
+        function buildComment(c) {
+            const row = make("article", "nc-mv-comment");
+            row.dataset.commentId = String(c.id);
+            const av = make("a", "nc-mv-c-avatar", initials(c.display_name || c.username));
+            av.href = c.profile_url || "#";
+            av.setAttribute("aria-label", "View " + (c.display_name || c.username || "user") + "'s profile");
+            const body = make("div", "nc-mv-c-body");
+            const bubble = make("div", "nc-mv-c-bubble");
+            const name = make("a", "nc-mv-c-name", c.display_name || c.username || "User");
+            name.href = c.profile_url || "#";
+            bubble.append(name, make("p", "nc-mv-c-text", c.content || ""));
+            const meta = make("div", "nc-mv-c-meta");
+            const time = make("span", "", relativeTime(c.created_at));
+            time.title = fullDate(c.created_at);
+            meta.append(time);
+            if (c.is_edited) meta.append(make("span", "", "Edited"));
+            if (currentUserId !== null && String(c.user_id) === String(currentUserId)) {
+                const edit = make("button", "nc-mv-c-action", "Edit");
+                edit.type = "button";
+                edit.dataset.action = "edit";
+                const del = make("button", "nc-mv-c-action", "Delete");
+                del.type = "button";
+                del.dataset.action = "delete";
+                meta.append(edit, del);
+            }
+            body.append(bubble, meta);
+            row.append(av, body);
+            return row;
+        }
+
+        function renderComments() {
+            updateCounts();
+            if (!comments.length) {
+                setStatus("No comments yet. Be the first to leave a note!");
+                return;
+            }
+            const fragment = document.createDocumentFragment();
+            comments.forEach(c => fragment.appendChild(buildComment(c)));
+            listEl.replaceChildren(fragment);
+        }
+        async function loadComments(postId) {
+            const token = ++loadToken;
+            activePostId = postId ? String(postId) : null;
+            comments = [];
+            currentUserId = null;
+            statsEl.textContent = "Comments";
+            if (!activePostId) {
+                setStatus("Comments are not available for this post.");
+                input.disabled = true;
+                sendBtn.disabled = true;
+                return;
+            }
+            input.disabled = false;
+            syncSend();
+            setStatus("Loading comments...");
+            try {
+                const result = await api("/nc/posts/" + encodeURIComponent(activePostId) + "/comments");
+                if (token !== loadToken) return; // user already moved to another photo
+                comments = Array.isArray(result.comments) ? result.comments : [];
+                currentUserId = result.current_user_id ?? null;
+                renderComments();
+            } catch (error) {
+                if (token !== loadToken) return;
+                setStatus(error.message);
+            }
+        }
+
+        function syncSend() {
+            const length = input.value.length;
+            sendBtn.disabled = input.disabled || !input.value.trim();
+            countEl.hidden = length < 900;
+            countEl.textContent = length + "/" + MAX_COMMENT;
+        }
+
+        function autoGrow() {
+            input.style.height = "auto";
+            input.style.height = Math.min(input.scrollHeight, 120) + "px";
+        }
+        input.addEventListener("input", () => {
+            autoGrow();
+            syncSend();
+        });
+        input.addEventListener("keydown", event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                if (!sendBtn.disabled) form.requestSubmit();
+            }
+        });
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const content = input.value.trim();
+            if (!activePostId || !content) return;
+            if (content.length > MAX_COMMENT) {
+                toast("Comments cannot exceed 1,000 characters.");
+                return;
+            }
+            const postId = activePostId;
+            sendBtn.disabled = true;
+            input.disabled = true;
+            try {
+                const result = await api("/nc/posts/" + encodeURIComponent(postId) + "/comments", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-NC-Page": pageSource
+                    },
+                    body: JSON.stringify({
+                        content
+                    })
+                });
+                if (postId !== activePostId) return;
+                input.value = "";
+                autoGrow();
+                if (result.comment) {
+                    comments.push(result.comment);
+                    renderComments();
+                } else {
+                    await loadComments(postId);
+                }
+                scrollBox.scrollTop = scrollBox.scrollHeight;
+            } catch (error) {
+                toast(error.message);
+            } finally {
+                input.disabled = !activePostId;
+                syncSend();
+                if (!input.disabled) input.focus();
+            }
+        });
+        // Edit / delete (event delegation)
+        listEl.addEventListener("click", async event => {
+            const button = event.target.closest("[data-action]");
+            if (!button) return;
+            const row = button.closest("[data-comment-id]");
+            const comment = row && comments.find(c => String(c.id) === row.dataset.commentId);
+            if (!comment) return;
+            if (button.dataset.action === "delete") {
+                const ask = typeof window.ncConfirm === "function" ? window.ncConfirm({
+                    icon: "💬",
+                    eyebrow: "DELETE COMMENT",
+                    title: "Delete this comment?",
+                    message: "This can't be undone.",
+                    confirmText: "Delete comment",
+                    cancelText: "Keep it"
+                }) : Promise.resolve(window.confirm("Delete this comment?"));
+                if (!(await ask)) return;
+                button.disabled = true;
+                try {
+                    await api("/nc/comments/" + encodeURIComponent(comment.id), {
+                        method: "DELETE"
+                    });
+                    comments = comments.filter(c => String(c.id) !== String(comment.id));
+                    renderComments();
+                } catch (error) {
+                    toast(error.message);
+                    button.disabled = false;
+                }
+                return;
+            }
+            if (button.dataset.action === "edit") {
+                if (row.querySelector(".nc-mv-c-edit")) return;
+                const bubble = row.querySelector(".nc-mv-c-bubble");
+                const meta = row.querySelector(".nc-mv-c-meta");
+                const box = make("div", "nc-mv-c-edit");
+                const area = make("textarea");
+                area.maxLength = MAX_COMMENT;
+                area.value = comment.content || "";
+                const actions = make("div", "nc-mv-c-edit-actions");
+                const save = make("button", "is-primary", "Save");
+                save.type = "button";
+                const cancel = make("button", "", "Cancel");
+                cancel.type = "button";
+                actions.append(save, cancel);
+                box.append(area, actions);
+                bubble.hidden = true;
+                meta.hidden = true;
+                bubble.after(box);
+                area.focus();
+                area.setSelectionRange(area.value.length, area.value.length);
+                cancel.addEventListener("click", () => {
+                    box.remove();
+                    bubble.hidden = false;
+                    meta.hidden = false;
+                });
+                save.addEventListener("click", async () => {
+                    const updated = area.value.trim();
+                    if (!updated) {
+                        toast("A comment cannot be empty.");
+                        area.focus();
+                        return;
+                    }
+                    save.disabled = true;
+                    save.textContent = "Saving...";
+                    try {
+                        const result = await api("/nc/comments/" + encodeURIComponent(comment.id), {
+                            method: "PATCH",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "X-NC-Page": pageSource
+                            },
+                            body: JSON.stringify({
+                                content: updated,
+                                source: pageSource
+                            })
+                        });
+                        const i = comments.findIndex(c => String(c.id) === String(comment.id));
+                        if (i !== -1) {
+                            comments[i] = result.comment || {
+                                ...comments[i],
+                                content: updated,
+                                is_edited: true
+                            };
+                        }
+                        renderComments();
+                    } catch (error) {
+                        toast(error.message);
+                        save.disabled = false;
+                        save.textContent = "Save";
+                    }
+                });
+            }
+        });
+        /* =========================================================
+           SHOW / OPEN / CLOSE
+           ========================================================= */
+        function show(i) {
+            if (!items.length) return;
+            index = (i + items.length) % items.length;
+            const item = items[index];
+            scale = 1;
+            tx = 0;
+            ty = 0;
+            applyTransform(false);
+            spinner.hidden = false;
+            img.classList.add("is-loading");
+            img.onload = img.onerror = () => {
+                spinner.hidden = true;
+                img.classList.remove("is-loading");
+            };
+            img.src = item.src;
+            img.alt = item.el.alt || "Post photo";
+            originalLink.href = item.src;
+            const many = items.length > 1;
+            counter.hidden = !many;
+            counter.textContent = (index + 1) + " / " + items.length;
+            prevBtn.hidden = !many;
+            nextBtn.hidden = !many;
+            renderInfo(item.post);
+            // Comments belong to the post, so only (re)load them when the post changes,
+            // not when flipping between photos of the same post.
+            const postId = item.post.dataset.postId;
+            if (String(postId) !== String(activePostId)) {
+                input.value = "";
+                autoGrow();
+                scrollBox.scrollTop = 0;
+                loadComments(postId);
+            }
+            if (many) {
+                [items[(index + 1) % items.length], items[(index - 1 + items.length) % items.length]].forEach(n => {
+                    const p = new Image();
+                    p.src = n.src;
+                });
+            }
+        }
+
+        function openViewer(imgEl) {
+            collect(imgEl);
+            const i = items.findIndex(x => x.el === imgEl);
+            if (i < 0) return;
+            document.body.classList.add("nc-mv-open");
+            if (!dlg.open) dlg.showModal();
+            show(i);
+        }
+
+        function closeViewer() {
+            if (dlg.open) dlg.close();
+        }
+        dlg.addEventListener("close", () => {
+            document.body.classList.remove("nc-mv-open");
+            drag = null;
+            loadToken++; // cancel any in-flight comment load
+            activePostId = null;
+            comments = [];
+            listEl.replaceChildren();
+            img.removeAttribute("src");
+        });
+        document.addEventListener("click", event => {
+            const link = event.target.closest && event.target.closest(".nc-post-media a");
+            const el = link && link.querySelector("img");
+            if (!el) return;
+            event.preventDefault();
+            openViewer(el);
+        });
+        $("ncMvClose").addEventListener("click", closeViewer);
+        prevBtn.addEventListener("click", () => show(index - 1));
+        nextBtn.addEventListener("click", () => show(index + 1));
+        $("ncMvZoomIn").addEventListener("click", () => setZoom(scale * 1.4));
+        $("ncMvZoomOut").addEventListener("click", () => setZoom(scale / 1.4));
+        $("ncMvZoomReset").addEventListener("click", resetZoom);
+        // Keyboard. Ignored while typing so arrows / + / - / 0 don't hijack the comment box.
+        dlg.addEventListener("keydown", event => {
+            if (event.target.closest && event.target.closest("textarea, input")) return;
+            switch (event.key) {
+                case "ArrowLeft":
+                    event.preventDefault();
+                    show(index - 1);
+                    break;
+                case "ArrowRight":
+                    event.preventDefault();
+                    show(index + 1);
+                    break;
+                case "+":
+                case "=":
+                    event.preventDefault();
+                    setZoom(scale * 1.4);
+                    break;
+                case "-":
+                case "_":
+                    event.preventDefault();
+                    setZoom(scale / 1.4);
+                    break;
+                case "0":
+                    event.preventDefault();
+                    resetZoom();
+                    break;
+            }
+        });
+        stage.addEventListener("wheel", event => {
+            event.preventDefault();
+            setZoom(scale * (event.deltaY < 0 ? 1.2 : 1 / 1.2), event.clientX, event.clientY);
+        }, {
+            passive: false
+        });
+        stage.addEventListener("pointerdown", event => {
+            if (event.target.closest("button, a")) return;
+            drag = {
+                x: event.clientX,
+                y: event.clientY,
+                tx,
+                ty,
+                moved: false,
+                onImg: event.target === img
+            };
+            stage.setPointerCapture(event.pointerId);
+        });
+        stage.addEventListener("pointermove", event => {
+            if (!drag) return;
+            const dx = event.clientX - drag.x,
+                dy = event.clientY - drag.y;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) drag.moved = true;
+            if (scale > 1 && drag.moved) {
+                tx = drag.tx + dx;
+                ty = drag.ty + dy;
+                clampPan();
+                applyTransform(false);
+                stage.classList.add("is-dragging");
+            }
+        });
+        stage.addEventListener("pointerup", event => {
+            if (!drag) return;
+            const d = drag;
+            const dx = event.clientX - d.x,
+                dy = event.clientY - d.y;
+            drag = null;
+            stage.classList.remove("is-dragging");
+            if (scale === 1 && d.moved && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                show(index + (dx < 0 ? 1 : -1));
+            } else if (!d.moved && d.onImg) {
+                setZoom(scale > 1 ? 1 : 2.5, event.clientX, event.clientY);
+            } else if (!d.moved && !d.onImg) {
+                closeViewer();
+            }
+        });
+        stage.addEventListener("pointercancel", () => {
+            drag = null;
+            stage.classList.remove("is-dragging");
+        });
+        window.addEventListener("resize", () => {
+            if (!dlg.open) return;
+            clampPan();
+            applyTransform(false);
+        });
+    })();
+</script>
