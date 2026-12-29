@@ -277,6 +277,268 @@
         padding-right: 15px;
     }
 }
+/* Reply button and nested reply layout */
+.nc-comment-replies {
+    margin: 12px 0 0 18px;
+    padding-left: 14px;
+    border-left: 2px solid var(--line, #e7e1ed);
+}
+
+.nc-comment-reply {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+}
+
+.nc-comment-reply .nc-comment-avatar {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+    font-size: 10px;
+}
+
+.nc-comment-reply-form {
+    margin-top: 10px;
+}
+
+.nc-comment-reply-form textarea {
+    width: 100%;
+    min-height: 65px;
+    padding: 9px;
+    box-sizing: border-box;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 9px;
+    color: var(--ink, #30283b);
+    background: var(--paper, #faf9fc);
+    font: inherit;
+    font-size: 12px;
+    resize: vertical;
+}
+
+.nc-comment-reply-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 7px;
+}
+
+.nc-comment-reply-controls button {
+    padding: 6px 11px;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+@media (max-width: 520px) {
+    .nc-comment-replies {
+        margin-left: 6px;
+        padding-left: 8px;
+    }
+
+    .nc-comment-reply .nc-comment-avatar {
+        flex-basis: 27px;
+        width: 27px;
+        height: 27px;
+    }
+}
+
+
+/* Dynamic, independently scrollable comments area */
+.nc-comments-dialog {
+    height: min(86vh, 760px);
+    max-height: min(86vh, 760px);
+    overflow: hidden;
+}
+.nc-comments-shell {
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+}
+.nc-comments-list {
+    flex: 1 1 0%;
+    min-height: 0;
+    max-height: none;
+    height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(125, 105, 155, .65) transparent;
+}
+.nc-comments-list::-webkit-scrollbar {
+    width: 8px;
+}
+.nc-comments-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+.nc-comments-list::-webkit-scrollbar-thumb {
+    background: rgba(125, 105, 155, .55);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+}
+.nc-comments-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(125, 105, 155, .85);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+@media (max-width: 520px) {
+    .nc-comments-dialog {
+        height: 90vh;
+        max-height: 90vh;
+    }
+    .nc-comments-shell {
+        height: 100%;
+        max-height: 100%;
+    }
+    .nc-comments-list {
+        max-height: none;
+        min-height: 0;
+    }
+}
+
+
+/* Stable nested-thread layout: indentation is capped so deep replies never
+   squeeze the comment body or force action links onto narrow columns. */
+.nc-comment,
+.nc-comment-main,
+.nc-comment-reply,
+.nc-comment-reply .nc-comment-main {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.nc-comment-avatar {
+    flex: 0 0 34px;
+}
+.nc-comment-replies {
+    margin: 10px 0 0 14px;
+    padding: 0 0 0 10px;
+    border-left: 2px solid var(--line, #e7e1ed);
+    min-width: 0;
+    max-width: calc(100% - 14px);
+    box-sizing: border-box;
+}
+/* The first reply level communicates hierarchy; all deeper levels share the
+   same content column instead of accumulating indentation indefinitely. */
+.nc-comment-replies .nc-comment-replies {
+    margin-left: 0;
+    padding-left: 8px;
+    max-width: 100%;
+    border-left-width: 1px;
+}
+.nc-comment-replies .nc-comment-replies .nc-comment-replies,
+.nc-comment-replies .nc-comment-replies .nc-comment-replies .nc-comment-replies,
+.nc-comment-replies .nc-comment-replies .nc-comment-replies .nc-comment-replies .nc-comment-replies {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    max-width: 100%;
+}
+.nc-comment-reply {
+    gap: 8px;
+    padding: 8px 0;
+}
+.nc-comment-reply .nc-comment-avatar {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+}
+.nc-comment-content {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.nc-comment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 5px;
+}
+.nc-comment-action {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+.nc-comment-reply-form,
+.nc-comment-reply-form textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+@media (max-width: 520px) {
+    .nc-comments-list { padding-left: 12px; padding-right: 12px; }
+    .nc-comment-replies { margin-left: 9px; padding-left: 7px; max-width: calc(100% - 9px); }
+    .nc-comment-replies .nc-comment-replies { margin-left: 0; padding-left: 6px; }
+    .nc-comment-replies .nc-comment-replies .nc-comment-replies,
+    .nc-comment-replies .nc-comment-replies .nc-comment-replies .nc-comment-replies {
+        margin-left: 0; padding-left: 0; border-left: 0;
+    }
+    .nc-comment-reply { gap: 7px; }
+    .nc-comment-reply .nc-comment-avatar { flex-basis: 25px; width: 25px; height: 25px; }
+    .nc-comment-actions { column-gap: 10px; }
+}
+
+
+/* Collapsible reply branches: avoid cumulative indentation at deep levels. */
+.nc-comment-replies[hidden] { display: none !important; }
+.nc-comment-replies {
+    margin: 7px 0 4px 12px !important;
+    padding: 0 0 0 9px !important;
+    border-left: 1px solid var(--line, #e7e1ed);
+    min-width: 0;
+    max-width: calc(100% - 12px);
+    box-sizing: border-box;
+}
+.nc-comment-replies .nc-comment-replies {
+    margin-left: 8px !important;
+    padding-left: 7px !important;
+}
+.nc-comment-view-replies {
+    display: inline-flex;
+    margin: 4px 0 2px 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--plum, #7957b9);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+}
+.nc-comment, .nc-comment-main, .nc-comment-content { min-width: 0; }
+.nc-comment-content { overflow-wrap: anywhere; word-break: break-word; }
+
+
+/* Facebook-like compact threaded comments + progressive root loading. */
+.nc-comment-load-more {
+    display: block; width: 100%; margin: 12px 0 6px; padding: 10px 12px;
+    border: 1px solid var(--line, #e7e1ed); border-radius: 10px;
+    color: var(--plum, #6e4bd1); background: var(--paper, #f5f1f8);
+    font: inherit; font-size: 12px; font-weight: 750; cursor: pointer;
+}
+.nc-comment-load-more:hover { filter: brightness(.97); }
+.nc-comment-summary { padding: 4px 0 10px; color: var(--muted, #81788f); font-size: 11px; text-align: center; }
+.nc-comment { gap: 8px; padding: 8px 0; border-bottom: 0; }
+.nc-comment-avatar { flex-basis: 32px; width: 32px; height: 32px; }
+.nc-comment-content { display: inline-block; max-width: 100%; margin-top: 3px; padding: 7px 11px; border-radius: 16px; background: var(--paper, #f0f2f5); box-sizing: border-box; }
+.nc-comment-actions { margin-top: 5px; gap: 14px; }
+.nc-comment-replies { margin: 5px 0 4px 15px !important; padding-left: 9px !important; border-left: 1px solid var(--line, #e7e1ed); }
+.nc-comment-reply { gap: 7px; padding: 4px 0; }
+.nc-comment-reply .nc-comment-avatar { flex-basis: 27px; width: 27px; height: 27px; }
+.nc-comment-reply-form { margin-top: 7px; }
+
+
+.nc-comment-text-collapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.nc-comment-text-expanded { display: block; overflow: visible; }
+.nc-comment-text-toggle { display: inline-block; margin: 2px 0 0 10px; padding: 0; border: 0; background: transparent; color: var(--muted, #81788f); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
 </style>
 
 <!-- Nodigo Circles "Leave a note" comments dialog -->
@@ -327,6 +589,12 @@
     let activePostId = null;
     let currentUserId = null;
     let comments = [];
+    const COMMENT_PAGE_SIZE = 6;
+    let nextRootOffset = 0;
+    let totalRootCount = 0;
+    let totalCommentCount = 0;
+    let hasMoreRootComments = false;
+    let loadingMoreComments = false;
     let isLoading = false;
 
     function showToast(message) {
@@ -420,91 +688,316 @@
         });
     }
 
-    function createCommentElement(comment) {
-        const article = document.createElement("article");
-        article.className = "nc-comment";
-        article.dataset.commentId = String(comment.id);
-        const avatar = document.createElement("div");
-        avatar.className = "nc-comment-avatar";
-        avatar.textContent = getInitials(comment.display_name);
-        const main = document.createElement("div");
-        main.className = "nc-comment-main";
-        const meta = document.createElement("div");
-        meta.className = "nc-comment-meta";
-        const profileLink = document.createElement("a");
-        profileLink.href = comment.profile_url || "#";
-        profileLink.textContent = comment.display_name || comment.username || "User";
-        const username = document.createElement("span");
-        username.className = "nc-comment-time";
-        username.textContent = `@${comment.username || "user"}`;
-        const time = document.createElement("span");
-        time.className = "nc-comment-time";
-        time.textContent = formatDate(comment.created_at);
-        meta.append(profileLink, username, time);
-        if (comment.is_edited) {
-            const edited = document.createElement("span");
-            edited.className = "nc-comment-edited";
-            edited.textContent = "Edited";
-            meta.appendChild(edited);
-        }
-        const content = document.createElement("p");
-        content.className = "nc-comment-content";
-        content.textContent = comment.content || "";
-        const ago = document.createElement("span");
-        ago.className = "nc-comment-ago";
-        ago.textContent = relativeTime(comment.created_at);
-        ago.title = formatDate(comment.created_at);
-        main.append(meta, ago, content);
-        if (currentUserId !== null && String(comment.user_id) === String(currentUserId)) {
+
+        // Render one comment at any depth. Every comment gets its own Reply
+        // action and composer, and its children are rendered recursively.
+        function createCommentElement(comment, children = [], depth = 0) {
+            const article = document.createElement("article");
+            article.className = depth > 0
+                ? "nc-comment nc-comment-reply"
+                : "nc-comment";
+            article.dataset.commentId = String(comment.id);
+            article.dataset.depth = String(depth);
+
+            const avatar = document.createElement("div");
+            avatar.className = "nc-comment-avatar";
+            avatar.textContent = getInitials(comment.display_name);
+
+            const main = document.createElement("div");
+            main.className = "nc-comment-main";
+
+            const meta = document.createElement("div");
+            meta.className = "nc-comment-meta";
+
+            const profileLink = document.createElement("a");
+            profileLink.href = comment.profile_url || "#";
+            profileLink.textContent =
+                comment.display_name || comment.username || "User";
+
+            const username = document.createElement("span");
+            username.className = "nc-comment-time";
+            username.textContent = `@${comment.username || "user"}`;
+
+            const time = document.createElement("span");
+            time.className = "nc-comment-time";
+            time.textContent = formatDate(comment.created_at);
+
+            meta.append(profileLink, username, time);
+
+            if (comment.is_edited) {
+                const edited = document.createElement("span");
+                edited.className = "nc-comment-edited";
+                edited.textContent = "Edited";
+                meta.appendChild(edited);
+            }
+
+            const content = document.createElement("p");
+            content.className = "nc-comment-content";
+            content.textContent = comment.content || "";
+            let moreText = null;
+            if ((comment.content || "").length > 220) {
+                content.classList.add("nc-comment-text-collapsed");
+                moreText = document.createElement("button");
+                moreText.type = "button";
+                moreText.className = "nc-comment-text-toggle";
+                moreText.dataset.action = "expand-text";
+                moreText.textContent = "See more";
+            }
+
+            const ago = document.createElement("span");
+            ago.className = "nc-comment-ago";
+            ago.textContent = relativeTime(comment.created_at);
+            ago.title = formatDate(comment.created_at);
+
+            main.append(meta, ago, content);
+            if (moreText) main.appendChild(moreText);
+
             const actions = document.createElement("div");
             actions.className = "nc-comment-actions";
-            const editButton = document.createElement("button");
-            editButton.type = "button";
-            editButton.className = "nc-comment-action";
-            editButton.dataset.action = "edit";
-            editButton.textContent = "Edit";
-            const deleteButton = document.createElement("button");
-            deleteButton.type = "button";
-            deleteButton.className = "nc-comment-action";
-            deleteButton.dataset.action = "delete";
-            deleteButton.textContent = "Delete";
-            actions.append(editButton, deleteButton);
+
+            // Any comment, including a reply, can receive another reply.
+            const replyButton = document.createElement("button");
+            replyButton.type = "button";
+            replyButton.className = "nc-comment-action";
+            replyButton.dataset.action = "reply";
+            replyButton.textContent = "Reply";
+            actions.appendChild(replyButton);
+
+            if (
+                currentUserId !== null &&
+                String(comment.user_id) === String(currentUserId)
+            ) {
+                const editButton = document.createElement("button");
+                editButton.type = "button";
+                editButton.className = "nc-comment-action";
+                editButton.dataset.action = "edit";
+                editButton.textContent = "Edit";
+
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.className = "nc-comment-action";
+                deleteButton.dataset.action = "delete";
+                deleteButton.textContent = "Delete";
+
+                actions.append(editButton, deleteButton);
+            }
+
             main.appendChild(actions);
-        }
-        article.append(avatar, main);
-        return article;
-    }
 
-    function renderComments() {
-        commentsList.replaceChildren();
-        if (!comments.length) {
-            setStatus("No comments yet. Be the first to leave a note!");
-            return;
-        }
-        const fragment = document.createDocumentFragment();
-        comments.forEach(comment => {
-            fragment.appendChild(createCommentElement(comment));
-        });
-        commentsList.appendChild(fragment);
-    }
+            // Each reply form targets this exact comment ID.
+            const replyForm = document.createElement("form");
+            replyForm.className = "nc-comment-reply-form";
+            replyForm.dataset.parentCommentId = String(comment.id);
+            replyForm.hidden = true;
 
-    async function loadComments(postId) {
-        if (isLoading) return;
-        isLoading = true;
-        setStatus("Loading comments...");
+            const textarea = document.createElement("textarea");
+            textarea.maxLength = 1000;
+            textarea.placeholder =
+                `Reply to ${comment.display_name || "this comment"}...`;
+            textarea.required = true;
+
+            const controls = document.createElement("div");
+            controls.className = "nc-comment-reply-controls";
+
+            const cancelButton = document.createElement("button");
+            cancelButton.type = "button";
+            cancelButton.dataset.action = "cancel-reply";
+            cancelButton.textContent = "Cancel";
+
+            const submitButton = document.createElement("button");
+            submitButton.type = "submit";
+            submitButton.className = "btn btn-primary";
+            submitButton.textContent = "Reply";
+
+            controls.append(cancelButton, submitButton);
+            replyForm.append(textarea, controls);
+            main.appendChild(replyForm);
+
+            article.append(avatar, main);
+
+            // Collapse reply branches by default. This keeps the comment
+            // column readable even when a conversation has many reply levels.
+            if (children.length) {
+                const toggleReplies = document.createElement("button");
+                toggleReplies.type = "button";
+                toggleReplies.className = "nc-comment-action nc-comment-view-replies";
+                toggleReplies.dataset.action = "toggle-replies";
+                toggleReplies.setAttribute("aria-expanded", "false");
+                toggleReplies.textContent = `View ${children.length} ${children.length === 1 ? "reply" : "replies"}`;
+                main.appendChild(toggleReplies);
+
+                const replyContainer = document.createElement("div");
+                replyContainer.className = "nc-comment-replies";
+                const expandByDefault = depth < 2;
+                replyContainer.hidden = !expandByDefault;
+                // Show the first two reply levels like Facebook. Deeper branches
+                // are deferred until opened to keep the initial DOM lightweight.
+                replyContainer._ncChildren = children;
+                replyContainer.dataset.rendered = expandByDefault ? "true" : "false";
+                if (expandByDefault) {
+                    children.forEach(child => replyContainer.appendChild(
+                        createCommentElement(child, child.children || [], depth + 1)
+                    ));
+                }
+                toggleReplies.textContent = expandByDefault ? "Hide replies" :
+                    `View ${children.length} ${children.length === 1 ? "reply" : "replies"}`;
+                toggleReplies.setAttribute("aria-expanded", String(expandByDefault));
+                main.appendChild(replyContainer);
+            }
+
+            return article;
+        }
+
+        function renderComments() {
+            commentsList.replaceChildren();
+
+            if (!comments.length) {
+                setStatus("No comments yet. Be the first to leave a note!");
+                return;
+            }
+
+            // The API returns a flat list. Convert it into a parent/children
+            // tree so replies to replies (and deeper levels) render correctly.
+            const commentMap = new Map();
+            comments.forEach(comment => {
+                commentMap.set(String(comment.id), {
+                    ...comment,
+                    children: []
+                });
+            });
+
+            const rootComments = [];
+
+            comments.forEach(comment => {
+                const node = commentMap.get(String(comment.id));
+                const parentId = comment.parent_comment_id;
+                const parent = parentId == null
+                    ? null
+                    : commentMap.get(String(parentId));
+
+                if (parent && parent !== node) {
+                    parent.children.push(node);
+                } else {
+                    // Keep an orphan visible if its parent is missing from
+                    // the response (for example, after a concurrent deletion).
+                    rootComments.push(node);
+                }
+            });
+
+            const fragment = document.createDocumentFragment();
+            rootComments.forEach(comment => {
+                fragment.appendChild(createCommentElement(comment, comment.children, 0));
+            });
+
+            if (hasMoreRootComments) {
+                const moreButton = document.createElement("button");
+                moreButton.type = "button";
+                moreButton.className = "nc-comment-load-more";
+                moreButton.dataset.action = "show-more-comments";
+                moreButton.disabled = loadingMoreComments;
+                moreButton.textContent = loadingMoreComments ? "Loading more comments..." : "View more comments";
+                fragment.appendChild(moreButton);
+            }
+
+            const summary = document.createElement("div");
+            summary.className = "nc-comment-summary";
+            summary.textContent = `Showing ${rootComments.length} of ${totalRootCount} top-level comments · ${totalCommentCount} total comments`;
+            fragment.appendChild(summary);
+            commentsList.appendChild(fragment);
+        }
+
+        // Add alongside your other state variables.
+        let commentLoadSequence = 0;
+
+        // LOAD COMMENTS FOR THE SELECTED POST
+        async function loadComments(postId) {
+            if (!postId) {
+                setStatus("Unable to identify this post.");
+                return;
+            }
+
+            const requestId = ++commentLoadSequence;
+            nextRootOffset = 0;
+            totalRootCount = 0;
+            totalCommentCount = 0;
+            hasMoreRootComments = false;
+            loadingMoreComments = false;
+
+            setStatus("Loading comments...");
+
+            try {
+                const result = await apiRequest(
+                    `/nc/posts/${encodeURIComponent(postId)}/comments?limit=${COMMENT_PAGE_SIZE}&offset=0`,
+                    {
+                        method: "GET",
+                        headers: {
+                            "Accept": "application/json"
+                        }
+                    }
+                );
+
+                // Ignore an outdated response.
+                if (
+                    requestId !== commentLoadSequence ||
+                    String(activePostId) !== String(postId)
+                ) {
+                    return;
+                }
+
+                comments = Array.isArray(result.comments)
+                    ? result.comments
+                    : [];
+
+                currentUserId = result.current_user_id ?? null;
+                totalRootCount = Number(result.root_count || 0);
+                totalCommentCount = Number(result.count || 0);
+                nextRootOffset = Number(result.next_offset || comments.filter(c => c.parent_comment_id == null).length);
+                hasMoreRootComments = Boolean(result.has_more);
+
+                renderComments();
+
+                updatePostCommentCount(postId, totalCommentCount || comments.length);
+
+            } catch (error) {
+                if (
+                    requestId === commentLoadSequence &&
+                    String(activePostId) === String(postId)
+                ) {
+                    console.error("Failed to load comments:", error);
+                    setStatus(error.message || "Unable to load comments.");
+                    showToast(error.message || "Unable to load comments.");
+                }
+            }
+        }
+
+
+    async function loadMoreComments() {
+        if (!activePostId || !hasMoreRootComments || loadingMoreComments) return;
+        const postId = activePostId;
+        const requestId = commentLoadSequence;
+        loadingMoreComments = true;
+        renderComments();
         try {
-            const result = await apiRequest(`/nc/posts/${encodeURIComponent(postId)}/comments`);
-            comments = Array.isArray(result.comments) ? result.comments : [];
-            currentUserId = result.current_user_id ?? null;
-            renderComments();
-            updatePostCommentCount(postId, result.count ?? comments.length);
+            const result = await apiRequest(
+                `/nc/posts/${encodeURIComponent(postId)}/comments?limit=${COMMENT_PAGE_SIZE}&offset=${nextRootOffset}`,
+                { method: "GET", headers: { "Accept": "application/json" } }
+            );
+            if (requestId !== commentLoadSequence || String(activePostId) !== String(postId)) return;
+            const incoming = Array.isArray(result.comments) ? result.comments : [];
+            const known = new Set(comments.map(item => String(item.id)));
+            incoming.forEach(item => { if (!known.has(String(item.id))) comments.push(item); });
+            totalRootCount = Number(result.root_count ?? totalRootCount);
+            totalCommentCount = Number(result.count ?? totalCommentCount);
+            nextRootOffset = Number(result.next_offset ?? (nextRootOffset + Number(result.root_page_count || 0)));
+            hasMoreRootComments = Boolean(result.has_more);
         } catch (error) {
-            setStatus(error.message);
-            showToast(error.message);
+            showToast(error.message || "Unable to load more comments.");
         } finally {
-            isLoading = false;
+            loadingMoreComments = false;
+            if (requestId === commentLoadSequence && String(activePostId) === String(postId)) renderComments();
         }
     }
+
 
     // Open the dialog from any "Leave a note" button on the page.
     document.addEventListener("click", async event => {
@@ -578,12 +1071,25 @@
     commentsList.addEventListener("click", async event => {
         const actionButton = event.target.closest("[data-action]");
         if (!actionButton) return;
+        if (actionButton.dataset.action === "show-more-comments") {
+            await loadMoreComments();
+            return;
+        }
         const commentElement = actionButton.closest("[data-comment-id]");
         if (!commentElement) return;
         const commentId = commentElement.dataset.commentId;
         const action = actionButton.dataset.action;
         const comment = comments.find(item => String(item.id) === String(commentId));
         if (!comment) return;
+
+        if (action === "expand-text") {
+            const textNode = commentElement.querySelector(":scope > .nc-comment-main > .nc-comment-content");
+            if (!textNode) return;
+            const expanded = textNode.classList.toggle("nc-comment-text-expanded");
+            textNode.classList.toggle("nc-comment-text-collapsed", !expanded);
+            actionButton.textContent = expanded ? "See less" : "See more";
+            return;
+        }
 
         if (action === "delete") {
             const confirmed = await confirmDelete();
@@ -601,7 +1107,66 @@
             }
             return;
         }
+        if (action === "toggle-replies") {
+            const container = commentElement.querySelector(
+                ":scope > .nc-comment-main > .nc-comment-replies"
+            );
+            if (!container) return;
+            container.hidden = !container.hidden;
+            const expanded = !container.hidden;
+            if (expanded && container.dataset.rendered !== "true") {
+                (container._ncChildren || []).forEach(child => {
+                    container.appendChild(createCommentElement(
+                        child, child.children || [],
+                        Number(commentElement.dataset.depth || 0) + 1
+                    ));
+                });
+                container.dataset.rendered = "true";
+            }
+            actionButton.setAttribute("aria-expanded", String(expanded));
+            const count = (container._ncChildren || []).length;
+            actionButton.textContent = expanded
+                ? "Hide replies"
+                : `View ${count} ${count === 1 ? "reply" : "replies"}`;
+            return;
+        }
 
+        if (action === "reply") {
+            const form = commentElement.querySelector(
+                ".nc-comment-reply-form"
+            );
+
+            if (!form) return;
+
+            // Close other reply composers first.
+            commentsList.querySelectorAll(".nc-comment-reply-form").forEach(
+                otherForm => {
+                    if (otherForm !== form) {
+                        otherForm.hidden = true;
+                        otherForm.reset();
+                    }
+                }
+            );
+
+            form.hidden = !form.hidden;
+
+            if (!form.hidden) {
+                form.querySelector("textarea")?.focus();
+            }
+
+            return;
+        }
+
+        if (action === "cancel-reply") {
+            const form = actionButton.closest(".nc-comment-reply-form");
+
+            if (form) {
+                form.reset();
+                form.hidden = true;
+            }
+
+            return;
+        }
         if (action === "edit") {
             if (commentElement.querySelector(".nc-comment-edit-area")) return;
             const contentElement = commentElement.querySelector(".nc-comment-content");
@@ -657,7 +1222,65 @@
             });
         }
     });
+    // Submit a reply to a specific comment.
+    commentsList.addEventListener("submit", async event => {
+        const form = event.target.closest(".nc-comment-reply-form");
 
+        if (!form) return;
+
+        event.preventDefault();
+
+        if (!activePostId) return;
+
+        const parentCommentId = form.dataset.parentCommentId;
+        const textarea = form.querySelector("textarea");
+        const submitButton = form.querySelector('button[type="submit"]');
+
+        const content = textarea.value.trim();
+
+        if (!content) {
+            showToast("Write something before submitting.");
+            textarea.focus();
+            return;
+        }
+
+        if (content.length > 1000) {
+            showToast("Replies cannot exceed 1,000 characters.");
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Replying...";
+
+        try {
+            const result = await apiRequest(
+                `/nc/posts/${encodeURIComponent(activePostId)}/comments`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-NC-Page": pageSource
+                    },
+                    body: JSON.stringify({
+                        content,
+                        parent_comment_id: Number(parentCommentId)
+                    })
+                }
+            );
+
+            form.reset();
+            form.hidden = true;
+
+            await loadComments(activePostId);
+
+            showToast(result.message || "Your reply was added.");
+        } catch (error) {
+            showToast(error.message);
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "Reply";
+        }
+    });
     function closeDialog() {
         if (dialog.open) dialog.close();
     }

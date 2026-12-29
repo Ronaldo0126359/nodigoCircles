@@ -361,7 +361,7 @@
     }
 
     .nc-profile-post .post-author {
-        color: var(--text, #30263e);
+       /** color: var(--text, #30263e); **/
         font-size: 14px;
         font-weight: 750;
         text-decoration: none;
@@ -369,7 +369,7 @@
 
     .nc-profile-post .post-author:hover {
         color: var(--plum, #7957b9);
-        text-decoration: underline;
+        ext-decoration: underline;
     }
 
     .nc-profile-post .post-context {
@@ -453,7 +453,7 @@
         border: 0;
         border-radius: 9px;
         background: transparent;
-        color: var(--muted, #81788f);
+        /** color: var(--muted, #81788f); **/
         font: inherit;
         font-size: 12px;
         cursor: pointer;
@@ -495,15 +495,23 @@
         display: block;
     }
 
-    .nc-profile-post .nc-post-media img,
-    .nc-profile-post .nc-post-media video {
-        display: block;
+    /* Profile post media — shared Facebook-style gallery */
+    .nc-profile-post .nc-post-media {
         width: 100%;
         max-width: 100%;
-        max-height: 520px;
-        object-fit: contain;
+        margin-top: 13px;
+        overflow: hidden;
+        border-radius: 13px;
+    }
+
+    .nc-profile-post .nc-fb-gallery-item img,
+    .nc-profile-post .nc-fb-gallery-item video {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        object-fit: cover;
         margin: 0;
-        background: #17131d;
     }
 
     /* THREE-DOT POST MENU */
@@ -993,7 +1001,7 @@
         border-color: var(--line) !important;
     }
 
-    .nc-profile-page .nc-profile-post .post-author,
+    .nc-profile-page .nc-profile-post
     .nc-profile-page .nc-profile-post .post-copy,
     .nc-profile-page .nc-profile-metric strong,
     .nc-profile-page .nc-profile-heading h1,
@@ -1017,7 +1025,7 @@
     .nc-profile-page .nc-profile-post .post-actions .action:hover,
     .nc-profile-page .nc-post-menu-trigger:hover,
     .nc-profile-page .nc-post-menu-item:hover {
-        background: var(--paper) !important;
+        color: var(--plum, #7957b9) !important;
     }
 
     .nc-profile-page .nc-post-menu-dropdown {
@@ -1327,107 +1335,46 @@
             <span>Reposts</span>
         </div>
     </section>
-    <!-- PROFILE POSTS -->
-    <section>
-        <div class="nc-profile-section-heading">
-            <h2>{{ 'Your posts' if is_own_profile else 'Posts' }}</h2>
-            <small>{{ profile_post_count }} total</small>
-        </div> {% if profile_posts %} {% for post in profile_posts %} <article class="card nc-profile-post" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}">
-            <!-- POST HEADER -->
-            <div class="post-header">
-                <a class="nc-feed-avatar-link" href="{{ url_for('nc_profile_details', username=profile_user.username) }}" aria-label="View {{ profile_user.display_name }}'s profile">
-                    <span class="avatar avatar-plum">{{ profile_initials }}</span>
-                </a>
-                <div class="post-person">
-                    <div class="post-author-line">
-                        <a class="post-author" href="{{ url_for('nc_profile_details', username=profile_user.username) }}">
-                            {{ profile_user.display_name }}
-                        </a> {% if post.post_type == 'project' %} <span class="post-context">shared a project</span>
-                        <span class="pill">PROJECT DROP</span> {% elif post.post_type == 'question' %} <span class="post-context">asked the community</span>
-                        <span class="pill">OPEN QUESTION</span> {% else %} <span class="post-context">shared an update</span> {% endif %}
-                    </div>
-                    <div class="post-time">
-                        <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=profile_user.username) }}"> @{{ profile_user.username }}
-                        </a> · {{ post.created_at|user_datetime }} {% if post.edited_at %} <span class="post-edited-label">· Edited</span> {% endif %}
-                    </div>
-                </div>
-                <!-- POST OPTIONS: PROFILE OWNER ONLY --> {% if is_own_profile %} <div class="nc-post-menu">
-                    <button type="button" class="nc-post-menu-trigger" aria-label="Post options" aria-haspopup="true" aria-expanded="false" title="Post options">
-                        <span aria-hidden="true">···</span>
-                    </button>
-                    <div class="nc-post-menu-dropdown" hidden>
-                        <!-- EDIT POST -->
-                        <button type="button" class="nc-post-menu-item nc-edit-post-trigger" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}" data-content="{{ post.content|default('', true)|e }}" data-post-type="{{ post.post_type|default('update', true) }}" data-edit-url="{{ url_for('nc_edit_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
-                            <span class="nc-post-menu-icon">✎</span>
-                            <span>Edit post</span>
-                        </button>
-                        <div class="nc-post-menu-divider"></div>
-                        <!-- DELETE POST -->
-                        <form method="POST" action="{{ url_for('nc_delete_post', post_id=post.post_id if post.post_id is defined else post.id) }}" class="nc-delete-post-form">
-                            <button type="submit" class="nc-post-menu-item nc-post-delete-item">
-                                <span class="nc-post-menu-icon">⌫</span>
-                                <span>Delete post</span>
-                            </button>
-                        </form>
-                    </div>
-                </div> {% endif %}
-            </div>
-            <!-- POST CONTENT --> {% if post.content %} <div class="post-copy">{{ post.content|e|replace('\n', '
-				
-				
-				
-				
-				
-				<br>')|safe }}
-            </div> {% endif %}
-            <!-- POST MEDIA --> {% if post.media_path and post.media_type %} <div class="nc-post-media"> {% set media_url = url_for('static', filename=post.media_path) %} {% if post.media_type|lower == 'image' %} <a href="{{ media_url }}" target="_blank" rel="noopener noreferrer">
-                    <img src="{{ media_url }}" alt="Photo attached to {{ profile_user.display_name }}'s post" loading="lazy">
-                </a> {% elif post.media_type|lower == 'video' %} <video controls playsinline preload="metadata">
-                    <source src="{{ media_url }}"> Your browser does not support video playback.
-                </video> {% endif %} </div> {% endif %}
-            <!-- POST CATEGORY -->
-            <div class="tag-row">
-                <span class="tag">{{ (post.post_type or 'update')|title }}</span>
-            </div>
-            <!-- POST STATISTICS -->
-            <div class="post-stats">
-                <span>↗ <b>{{ post.share_count|default(0, true) }}</b> shares </span>
-            </div>
-            <!-- POST ACTIONS -->
-            <div class="post-actions">
-                <button type="button" class="action js-toast" data-toast="Kudos functionality is not connected yet."> ♡ <span>Kudos</span>
-                </button>
-                <button type="button" class="action nc-open-comments" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}"> ▤ <span>Leave a note</span>
-                    <span class="nc-comment-count">
-                        {{ post.comment_count or 0 }}
-                    </span>
-                </button>
-                </button> {% if post.shared_by_me|default(false) %} <button type="button" class="action" disabled> ✓ <span>Already passed on</span>
-                </button> {% elif is_own_profile %} <button type="button" class="action" disabled> ✓ <span>Your post</span>
-                </button> {% else %} <form class="nc-post-action-form" method="POST" action="{{ url_for('nc_share_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
-                    <button type="submit" class="action"> ↗ <span>Pass it on</span>
-                    </button>
-                </form> {% endif %} <button type="button" class="action nc-save-post" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}" data-saved="{{ 'true' if post.saved_by_me else 'false' }}">
-                    <span class="nc-save-icon">
-                        {{ '⚑' if post.saved_by_me else '♧' }}
-                    </span>
-                    <span class="nc-save-label">
-                        {{ 'Saved' if post.saved_by_me else 'Save' }}
-                    </span>
-                </button>
-            </div>
-        </article> {% endfor %} {% else %}
+   
+<!-- PROFILE POSTS -->
+<section>
+    <div class="nc-profile-section-heading">
+        <h2>{{ 'Your posts' if is_own_profile else 'Posts' }}</h2>
+        <small>{{ profile_post_count }} total</small>
+    </div>
+
+    {% if profile_posts %}
+        <div class="nc-post-list">
+            {% for post in profile_posts %}
+                {% set can_manage_post = is_own_profile %}
+                {% set post_initials = profile_initials %}
+                {% include 'nc/post_card.html' %}
+            {% endfor %}
+        </div>
+    {% else %}
         <!-- EMPTY POSTS STATE -->
         <div class="card nc-profile-empty">
             <span class="empty-symbol" aria-hidden="true">✧</span>
+
             <h3>
                 {{ 'Your story starts here' if is_own_profile else 'No posts yet' }}
             </h3>
+
             <p>
                 {{ 'Share an update, project, or question on the community feed and it will appear here.' if is_own_profile else 'This member has not published any posts yet.' }}
-            </p> {% if is_own_profile %} <a class="nc-profile-button primary" href="{{ url_for('nodigocircles_home_feed') }}"> Create a post </a> {% endif %}
-        </div> {% endif %}
-    </section>
+            </p>
+
+            {% if is_own_profile %}
+                <a class="nc-profile-button primary"
+                href="{{ url_for('nodigocircles_home_feed') }}">
+                    Create a post
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+<!-- END PROFILE POSTS -->
+
     <!-- EDIT POST DIALOG -->
     <dialog id="ncEditPostDialog" class="nc-edit-post-dialog">
         <form id="ncEditPostForm" method="POST" action="">
@@ -1707,86 +1654,30 @@
             deleteForm.submit(); // native submit() does not re-trigger this listener
         }
     });
-</script> 
+</script>
 <script>
     (() => {
-        "use strict";
-        // Prevent duplicate event handlers.
-        if (window.ncSavePostHandlerInitialized) return;
-        window.ncSavePostHandlerInitialized = true;
-        document.addEventListener("click", async (event) => {
-            if (!(event.target instanceof Element)) return;
-            const button = event.target.closest(".nc-save-post");
-            if (!button) return;
-            event.preventDefault();
-            // Prevent multiple requests.
-            if (button.disabled) return;
-            const postId = button.dataset.postId;
-            if (!postId) {
-                console.error("Save post: missing post ID.");
-                return;
-            }
-            const isSaved = button.dataset.saved === "true";
-            const method = isSaved ? "DELETE" : "POST";
-            const pageSource = "profile";
-            const label = button.querySelector(".nc-save-label");
-            const icon = button.querySelector(".nc-save-icon");
-            const originalLabel = label?.textContent.trim() || "Save";
-            const originalIcon = icon?.textContent || "";
-            // Show loading state immediately.
-            button.disabled = true;
-            button.classList.add("is-saving");
-            if (label) {
-                label.textContent = isSaved ? "Removing..." : "Saving...";
-            }
-            if (icon) {
-                icon.textContent = "⏳";
-            }
-            try {
-                const response = await fetch(`/nc/posts/${encodeURIComponent(postId)}/save`, {
-                    method: method,
-                    credentials: "same-origin",
-                    headers: {
-                        "Accept": "application/json",
-                        "X-NC-Page": pageSource
-                    }
-                });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok || !result.success) {
-                    throw new Error(result.message || "Unable to update saved post.");
-                }
-                const saved = result.saved === true;
-                // Update button state.
-                button.dataset.saved = String(saved);
-                if (icon) {
-                    icon.textContent = saved ? "⚑" : "♧";
-                }
-                if (label) {
-                    label.textContent = saved ? "Saved" : "Save";
-                }
-                // Update optional accessibility label.
-                button.setAttribute("aria-label", saved ? "Remove saved post" : "Save post");
-                if (typeof window.nodigo_circlesToast === "function") {
-                    window.nodigo_circlesToast(result.message || (saved ? "Post added to your saved items." : "Post removed from your saved items."));
-                }
-            } catch (error) {
-                console.error("Save post error:", error);
-                // Restore previous button state.
-                if (label) {
-                    label.textContent = originalLabel;
-                }
-                if (icon) {
-                    icon.textContent = originalIcon;
-                }
-                if (typeof window.nodigo_circlesToast === "function") {
-                    window.nodigo_circlesToast(error.message);
-                } else {
-                    alert(error.message);
-                }
-            } finally {
-                button.disabled = false;
-                button.classList.remove("is-saving");
-            }
+    const trigger = document.querySelector('[data-nc-open-sidebar-intro]');
+
+    if (!trigger) return;
+
+    trigger.addEventListener('click', () => {
+        const form = document.getElementById('ncIntroductionForm');
+        const openButton = document.querySelector('[data-nc-intro-open]');
+
+        if (!form || !openButton) {
+            console.error('Introduction editor elements were not found.');
+            return;
+        }
+
+        if (form.hidden) {
+            openButton.click();
+        }
+
+        form.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center'
         });
-    })();
+    });
+})();
 </script> {% endblock %}

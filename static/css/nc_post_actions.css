@@ -1,0 +1,525 @@
+/* ==========================================================================
+   Nodigo Circles - shared post styles
+   Loaded once from base.html. One copy of the rules that used to be repeated in
+   home.html, profile_details.html, post_card.html and base.html.
+   ========================================================================== */
+
+/* ---- Kudos button -------------------------------------------------------- */
+.nc-kudos-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted, #81788f);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: color .2s ease, transform .2s ease;
+}
+
+.nc-kudos-button:hover {
+    background: var(--paper, #f5f1f8);
+    color: var(--plum, #7957b9);
+}
+
+.nc-kudos-button:active {
+    transform: scale(.96);
+}
+
+.nc-kudos-button[aria-pressed="true"] {
+    color: #c02d65;
+    font-weight: 700;
+}
+
+.nc-kudos-button[aria-pressed="true"] .nc-kudos-icon {
+    color: #e04478;
+}
+
+.nc-kudos-button:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+.nc-kudos-icon {
+    display: inline-block;
+    line-height: 1;
+    transition: color .2s ease;
+}
+
+/* ---- Post card layout ---------------------------------------------------- */
+.nc-post-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: visible;
+}
+
+.nc-post-card .post-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.nc-post-card .nc-feed-avatar-link {
+    flex: 0 0 auto;
+}
+
+.nc-post-card .post-person {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.nc-post-card .post-author-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 7px;
+    min-width: 0;
+}
+
+.nc-post-card .post-time {
+    overflow-wrap: anywhere;
+}
+
+.nc-post-card .post-copy {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.nc-post-card .post-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.nc-post-card .post-actions > * {
+    min-width: 0;
+}
+
+.nc-post-card .post-actions .action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.nc-post-card .nc-post-menu {
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+/* ---- Post card author handle --------------------------------------------- */
+.nc-profile-handle {
+    color: var(--muted, #81788f);
+    text-decoration: none;
+}
+
+.nc-profile-handle:hover {
+    color: var(--plum, #7957b9);
+    text-decoration: underline;
+}
+
+/* ---- Three-dot post menu ------------------------------------------------- */
+.nc-post-menu {
+    position: relative;
+    flex: 0 0 auto;
+    margin-left: auto;
+    z-index: 20;
+}
+
+.nc-post-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink, #30263e);
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nc-post-menu-trigger:hover {
+    background: var(--paper, #f5f1f8);
+}
+
+.nc-post-menu-dropdown {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+    z-index: 1000;
+    width: 190px;
+    padding: 6px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    box-shadow: 0 12px 35px rgba(30, 20, 45, .15);
+}
+
+.nc-post-menu-dropdown[hidden] {
+    display: none !important;
+}
+
+.nc-post-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.nc-post-menu-item:hover {
+    background: var(--paper);
+}
+
+.nc-post-menu-icon {
+    width: 19px;
+    text-align: center;
+    font-size: 17px;
+}
+
+.nc-post-menu-divider {
+    height: 1px;
+    margin: 5px 7px;
+    background: var(--line);
+}
+
+.nc-post-delete-item {
+    color: #dc3545;
+}
+
+.nc-post-delete-item:hover {
+    background: rgba(220, 53, 69, 0.08);
+    color: #c82333;
+}
+
+.nc-delete-post-form {
+    margin: 0;
+    padding: 0;
+}
+
+@media (max-width: 520px) {
+    .nc-post-menu-dropdown {
+        width: 175px;
+    }
+}
+
+/* ---- Edit post dialog ---------------------------------------------------- */
+.nc-edit-post-dialog {
+    width: min(540px, calc(100% - 30px));
+    max-width: 540px;
+    padding: 0;
+    border: 1px solid var(--line, #e6dff0);
+    border-radius: 18px;
+    background: var(--card, #fff);
+    color: var(--ink, #30263e);
+    box-shadow: 0 24px 80px rgba(25, 15, 40, .25);
+    max-height: min(85vh, 760px);
+    overflow: auto;
+}
+
+.nc-edit-post-dialog::backdrop {
+    background: rgba(24, 17, 35, .58);
+    backdrop-filter: blur(3px);
+}
+
+.nc-edit-post-dialog form {
+    margin: 0;
+}
+
+.nc-edit-post-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 20px 22px;
+    border-bottom: 1px solid var(--line, #e6dff0);
+    gap: 15px;
+}
+
+.nc-edit-post-header h2 {
+    margin: 0;
+    font-size: 21px;
+    color: var(--ink, #30263e);
+}
+
+.nc-edit-post-close {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--paper, #f5f1f8);
+    color: var(--muted, #81788f);
+    font-size: 23px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 34px;
+}
+
+.nc-edit-post-body {
+    display: grid;
+    flex-direction: column;
+    padding: 20px 22px;
+    gap: 9px;
+}
+
+.nc-edit-post-body label {
+    margin: 0 0 8px;
+    color: var(--ink, #30263e);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.nc-edit-post-body textarea, .nc-edit-post-body select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1px solid var(--line, #e6dff0);
+    border-radius: 11px;
+    outline: none;
+    background: var(--card, #fff);
+    color: var(--ink, #30263e);
+    font: inherit;
+    font-size: 13px;
+}
+
+.nc-edit-post-body textarea {
+    min-height: 130px;
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.nc-edit-post-body textarea:focus, .nc-edit-post-body select:focus {
+    border-color: var(--plum, #7957b9);
+    box-shadow: 0 0 0 3px rgba(121, 87, 185, .12);
+}
+
+.nc-edit-post-counter {
+    margin: 7px 0 18px;
+    color: var(--muted, #81788f);
+    font-size: 11px;
+    text-align: right;
+    margin-top: -4px;
+}
+
+.nc-edit-post-note {
+    margin: 3px 0 0;
+    color: var(--muted, #81788f);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.nc-edit-post-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 15px 22px 20px;
+    border-top: 1px solid var(--line, #e6dff0);
+}
+
+.nc-edit-post-header .eyebrow {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--muted, #887f95);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .09em;
+}
+
+.nc-edit-post-close:hover {
+    background: var(--line, #e6dff0);
+    color: var(--ink, #30263e);
+}
+
+.nc-edit-post-footer button {
+    cursor: pointer;
+}
+
+@media (max-width: 520px) {
+    .nc-edit-post-header, .nc-edit-post-body, .nc-edit-post-footer {
+        padding-left: 17px;
+        padding-right: 17px;
+    }
+    .nc-edit-post-header, .nc-edit-post-body {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .nc-edit-post-footer {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}
+
+/* ---- Confirmation dialog ------------------------------------------------- */
+.nc-confirm-dialog {
+    width: min(410px, calc(100vw - 28px));
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 30px 90px rgba(20, 10, 40, .35);
+    overflow: hidden;
+}
+
+.nc-confirm-dialog[open] {
+    animation: ncConfirmIn .22s cubic-bezier(.2, .9, .3, 1.2);
+}
+
+.nc-confirm-dialog::backdrop {
+    background: rgba(20, 15, 30, .62);
+    backdrop-filter: blur(4px);
+}
+
+@keyframes ncConfirmIn {
+    from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; }
+}
+
+.nc-confirm-body {
+    padding: 30px 26px 8px;
+    text-align: center;
+}
+
+.nc-confirm-icon {
+    display: grid;
+    place-items: center;
+    width: 66px;
+    height: 66px;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    background: rgba(220, 53, 69, .10);
+    box-shadow: 0 0 0 9px rgba(220, 53, 69, .05);
+    font-size: 28px;
+}
+
+.nc-confirm-eyebrow {
+    display: block;
+    margin-bottom: 6px;
+    color: #dc3545;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .09em;
+}
+
+.nc-confirm-title {
+    margin: 0 0 8px;
+    font-size: 21px;
+}
+
+.nc-confirm-message {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.nc-confirm-preview {
+    margin: 16px 0 0;
+    padding: 11px 14px;
+    border-left: 3px solid #dc3545;
+    border-radius: 6px 12px 12px 6px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 12px;
+    font-style: italic;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.nc-confirm-preview[hidden] {
+    display: none;
+}
+
+.nc-confirm-actions {
+    display: flex;
+    gap: 10px;
+    padding: 20px 26px 26px;
+}
+
+.nc-confirm-actions button {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .15s ease, background .15s ease;
+}
+
+.nc-confirm-actions button:active {
+    transform: scale(.97);
+}
+
+.nc-confirm-cancel {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.nc-confirm-cancel:hover {
+    background: var(--lilac, var(--paper));
+}
+
+.nc-confirm-ok {
+    border: 0;
+    background: linear-gradient(135deg, #e5484d, #c82333);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(200, 35, 51, .28);
+}
+
+.nc-confirm-ok:hover {
+    background: linear-gradient(135deg, #ee5a5f, #b81d2c);
+}
+
+.nc-confirm-actions button:focus-visible {
+    outline: 3px solid #a993df;
+    outline-offset: 2px;
+}
+
+/* ---- Save post button ---------------------------------------------------- */
+.nc-save-post {
+    transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+
+.nc-save-post.is-saving {
+    opacity: 0.65;
+    transform: scale(0.97);
+    cursor: wait;
+    pointer-events: none;
+}
+
+.nc-save-post.is-saving .nc-save-icon {
+    display: inline-block;
+    animation: ncSaveSpin 1s linear infinite;
+}
+
+@keyframes ncSaveSpin {
+    from { transform: rotate(0deg); } to { transform: rotate(360deg); }
+}
+
+.nc-save-post:disabled {
+    cursor: wait;
+    pointer-events: none;
+}

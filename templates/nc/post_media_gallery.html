@@ -1,0 +1,74 @@
+{# templates/nc/post_media_gallery.html
+   The single renderer for a post's photos, video and song. Used by post_card.html (home and profile)
+   and by the single-post page:
+
+       {% include 'nc/post_media_gallery.html' %}        (needs a variable named "post")
+
+   Reads post.media_items and post.music (added by nc_attach_post_media in app.py) and falls back to the
+   older post.media_path / post.media_type, so posts made before multi-media still show.
+   Styles: static/css/nc_post_media.css.  Music chip: static/js/nc_post_media.js. #}
+
+{% set media_items = post.media_items if (post.media_items is defined and post.media_items) else [] %}
+{% if not media_items and post.media_path and post.media_type %}
+    {% set media_items = [{'media_path': post.media_path, 'media_type': post.media_type}] %}
+{% endif %}
+
+{% if media_items %}
+    {% set media_count = media_items|length %}
+    {% set visible_items = media_items[:5] %}
+    {% set hidden_count = media_count - 5 %}
+
+    <div class="nc-post-media">
+
+        <div class="nc-fb-gallery nc-fb-gallery-count-{{ visible_items|length }}">
+            {% for item in visible_items %}
+                {% set media_url = url_for('static', filename=item.media_path) %}
+                {% set shows_more = loop.last and hidden_count > 0 %}
+
+                <div class="nc-fb-gallery-item{% if shows_more %} nc-fb-gallery-more{% endif %}">
+                    {% if item.media_type|lower == 'video' %}
+                        <div class="nc-fb-gallery-video-wrapper">
+                            <video class="nc-fb-gallery-video" controls playsinline preload="metadata">
+                                <source src="{{ media_url }}">
+                                Your browser does not support video playback.
+                            </video>
+                        </div>
+                    {% else %}
+                        <a href="{{ media_url }}" class="nc-fb-gallery-link"
+                           aria-label="View photo {{ loop.index }} of {{ media_count }}">
+                            <img src="{{ media_url }}" alt="Post photo {{ loop.index }}" loading="lazy" decoding="async">
+                        </a>
+                    {% endif %}
+
+                    {% if shows_more %}
+                        <span class="nc-fb-gallery-overlay">+{{ hidden_count }}</span>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        {# Photos beyond the fifth stay in the page (hidden) so the photo viewer can still reach them. #}
+        {% if hidden_count > 0 %}
+            <div class="nc-gallery-hidden-viewer-images" hidden>
+                {% for item in media_items[5:] if item.media_type|lower != 'video' %}
+                    {% set media_url = url_for('static', filename=item.media_path) %}
+                    <a href="{{ media_url }}">
+                        <img src="{{ media_url }}" alt="Post photo {{ loop.index + 5 }}" loading="lazy" decoding="async">
+                    </a>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if post.music %}
+            <div class="nc-music" data-nc-music>
+                <button type="button" class="nc-music-toggle" aria-label="Play music: {{ post.music.title }}">
+                    <span class="nc-music-icon" aria-hidden="true">&#9654;</span>
+                </button>
+                <span class="nc-music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="nc-music-title">&#9835; {{ post.music.title }}</span>
+                <audio loop preload="none" src="{{ url_for('static', filename=post.music.media_path) }}"></audio>
+            </div>
+        {% endif %}
+
+    </div>
+{% endif %}

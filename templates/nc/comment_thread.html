@@ -5,7 +5,7 @@
    Optional:
        nc_thread_show_media = false   hide the media here (use it if your post card already shows the photo/video)
        nc_thread_source = 'home'      page name sent in the X-NC-Page header (defaults to 'home')
-   It also brings the custom delete-confirmation dialog, so you do not need to include anything else.
+   The styled delete confirmation comes from base.html (post_dialogs.html + nc_post_actions.js).
    Renders nothing when nc_thread_post_id is missing, so it is safe on non-post pages. #}
 {% if nc_thread_post_id %}
 <style>
@@ -64,7 +64,74 @@
 }
 .nc-th-action:hover { text-decoration: underline; color: var(--ink, #30263e); }
 .nc-th-action:disabled { opacity: .5; cursor: default; text-decoration: none; }
+/** **/
+/* Reply indentation */
+.nc-th-replies {
+    margin: 8px 0 4px 42px;
+    padding-left: 14px;
+    border-left: 2px solid var(--line, #e6dff0);
+}
 
+.nc-th-reply {
+    padding-top: 6px;
+}
+
+.nc-th-reply .nc-th-avatar {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+    font-size: 10px;
+}
+
+/* Reply composer */
+.nc-th-reply-form {
+    margin: 10px 0 12px 0;
+}
+
+.nc-th-reply-form[hidden] {
+    display: none;
+}
+
+.nc-th-reply-form textarea {
+    display: block;
+    width: 100%;
+    min-height: 62px;
+    padding: 9px 12px;
+    box-sizing: border-box;
+    resize: vertical;
+    border: 1px solid var(--line, #e6dff0);
+    border-radius: 12px;
+    background: var(--paper, #f0f2f5);
+    color: var(--ink, #30263e);
+    font: inherit;
+    font-size: 13px;
+}
+
+.nc-th-reply-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 7px;
+}
+
+.nc-th-reply-controls button {
+    padding: 6px 12px;
+    border: 1px solid var(--line, #e6dff0);
+    border-radius: 8px;
+    background: var(--card, #fff);
+    color: var(--ink, #30263e);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nc-th-reply-controls .is-primary {
+    background: var(--plum, #7957b9);
+    border-color: var(--plum, #7957b9);
+    color: #fff;
+}
+/** **/
 .nc-th-edit textarea {
     display: block; width: 100%; min-height: 64px; padding: 9px 12px; box-sizing: border-box;
     border: 1px solid var(--line, #e6dff0); border-radius: 14px; resize: vertical;
@@ -85,7 +152,7 @@
 }
 .nc-th-box { position: relative; flex: 1 1 auto; min-width: 0; }
 .nc-th-composer textarea {
-    display: block; width: 100%; min-height: 42px; max-height: 140px; padding: 11px 15px; box-sizing: border-box;
+    display: block; width: 100%; min-height: 42px; max-height: 140px; padding: 10px 15px; box-sizing: border-box;
     resize: none; overflow-y: auto; border: 1px solid transparent; border-radius: 21px;
     background: var(--paper, #f0f2f5); color: var(--ink, #30263e); font: inherit; font-size: 14px; line-height: 1.4;
 }
@@ -221,39 +288,166 @@
     }
     function setStatus(message) { listEl.replaceChildren(make("div", "nc-th-status", message)); }
 
-    function buildComment(c) {
-        const row = make("article", "nc-th-comment");
-        row.dataset.commentId = String(c.id);
-        const avatar = make("a", "nc-th-avatar", initials(c.display_name || c.username));
-        avatar.href = c.profile_url || "#";
-        const body = make("div", "nc-th-body");
-        const bubble = make("div", "nc-th-bubble");
-        const name = make("a", "nc-th-name", c.display_name || c.username || "User");
-        name.href = c.profile_url || "#";
-        bubble.append(name, make("p", "nc-th-text", c.content || ""));
-        const meta = make("div", "nc-th-meta");
-        const time = make("span", "", relativeTime(c.created_at));
-        time.title = fullDate(c.created_at);
-        meta.append(time);
-        if (c.is_edited) meta.append(make("span", "", "Edited"));
-        if (currentUserId !== null && String(c.user_id) === String(currentUserId)) {
-            const edit = make("button", "nc-th-action", "Edit");
-            edit.type = "button"; edit.dataset.action = "edit";
-            const del = make("button", "nc-th-action", "Delete");
-            del.type = "button"; del.dataset.action = "delete";
-            meta.append(edit, del);
+    function buildComment(c, replies = [], isReply = false) {
+    const row = make(
+        "article",
+        isReply ? "nc-th-comment nc-th-reply" : "nc-th-comment"
+    );
+
+    row.dataset.commentId = String(c.id);
+
+    const avatar = make(
+        "a",
+        "nc-th-avatar",
+        initials(c.display_name || c.username)
+    );
+
+    avatar.href = c.profile_url || "#";
+
+    const body = make("div", "nc-th-body");
+    const bubble = make("div", "nc-th-bubble");
+
+    const name = make(
+        "a",
+        "nc-th-name",
+        c.display_name || c.username || "User"
+    );
+
+    name.href = c.profile_url || "#";
+
+    bubble.append(
+        name,
+        make("p", "nc-th-text", c.content || "")
+    );
+
+    const meta = make("div", "nc-th-meta");
+
+    const time = make(
+        "span",
+        "",
+        relativeTime(c.created_at)
+    );
+
+    time.title = fullDate(c.created_at);
+    meta.append(time);
+
+    if (c.is_edited) {
+        meta.append(make("span", "", "Edited"));
+    }
+
+    // Only top-level comments can receive replies.
+    if (!isReply) {
+        const replyButton = make(
+            "button",
+            "nc-th-action",
+            "Reply"
+        );
+
+        replyButton.type = "button";
+        replyButton.dataset.action = "reply";
+
+        meta.append(replyButton);
+    }
+
+    // Only the author can edit or delete their comment/reply.
+    if (
+        currentUserId !== null &&
+        String(c.user_id) === String(currentUserId)
+    ) {
+        const edit = make("button", "nc-th-action", "Edit");
+        edit.type = "button";
+        edit.dataset.action = "edit";
+
+        const del = make("button", "nc-th-action", "Delete");
+        del.type = "button";
+        del.dataset.action = "delete";
+
+        meta.append(edit, del);
+    }
+
+    body.append(bubble, meta);
+
+    // Reply form is only available on top-level comments.
+    if (!isReply) {
+        const replyForm = make("form", "nc-th-reply-form");
+
+        replyForm.dataset.parentCommentId = String(c.id);
+        replyForm.hidden = true;
+
+        const replyInput = make("textarea");
+        replyInput.maxLength = MAX;
+        replyInput.placeholder = "Write a reply...";
+        replyInput.required = true;
+
+        const controls = make("div", "nc-th-reply-controls");
+
+        const cancel = make("button", "", "Cancel");
+        cancel.type = "button";
+        cancel.dataset.action = "cancel-reply";
+
+        const submit = make(
+            "button",
+            "is-primary",
+            "Reply"
+        );
+
+        submit.type = "submit";
+
+        controls.append(cancel, submit);
+        replyForm.append(replyInput, controls);
+
+        body.append(replyForm);
+    }
+
+    row.append(avatar, body);
+
+    // Render replies underneath their actual parent comment.
+    if (!isReply) {
+        const repliesContainer = make("div", "nc-th-replies");
+
+        replies.forEach(reply => {
+            repliesContainer.appendChild(
+                buildComment(reply, [], true)
+            );
+        });
+
+        if (replies.length) {
+            row.appendChild(repliesContainer);
         }
-        body.append(bubble, meta);
-        row.append(avatar, body);
-        return row;
     }
-    function render() {
-        syncCounts();
-        if (!comments.length) { setStatus("No comments yet. Be the first to leave a note!"); return; }
-        const fragment = document.createDocumentFragment();
-        comments.forEach(c => fragment.appendChild(buildComment(c)));
-        listEl.replaceChildren(fragment);
+
+    return row;
+}
+
+
+function render() {
+    syncCounts();
+
+    if (!comments.length) {
+        setStatus("No comments yet. Be the first to leave a note!");
+        return;
     }
+
+    // Separate original comments from replies.
+    const topLevelComments = comments.filter(
+        c => c.parent_comment_id == null
+    );
+
+    const fragment = document.createDocumentFragment();
+
+    topLevelComments.forEach(parent => {
+        const replies = comments.filter(
+            c =>
+                String(c.parent_comment_id) === String(parent.id)
+        );
+
+        fragment.appendChild(
+            buildComment(parent, replies, false)
+        );
+    });
+
+    listEl.replaceChildren(fragment);
+}
     async function load() {
         setStatus("Loading comments...");
         try {
@@ -312,65 +506,167 @@
 
     listEl.addEventListener("click", async event => {
         const button = event.target.closest("[data-action]");
+
         if (!button) return;
+
+        const action = button.dataset.action;
+
+        // Cancel reply form.
+        if (action === "cancel-reply") {
+            const form = button.closest(".nc-th-reply-form");
+
+            if (form) {
+                form.reset();
+                form.hidden = true;
+            }
+
+            return;
+        }
+
         const row = button.closest("[data-comment-id]");
-        const comment = row && comments.find(c => String(c.id) === row.dataset.commentId);
+
+        const comment = row && comments.find(
+            c => String(c.id) === row.dataset.commentId
+        );
+
         if (!comment) return;
 
-        if (button.dataset.action === "delete") {
+        // Open reply form.
+        if (action === "reply") {
+            const replyForm = row.querySelector(
+                ".nc-th-reply-form"
+            );
+
+            if (replyForm) {
+                replyForm.hidden = !replyForm.hidden;
+
+                if (!replyForm.hidden) {
+                    replyForm.querySelector("textarea").focus();
+                }
+            }
+
+            return;
+        }
+
+        // Delete comment or reply.
+        if (action === "delete") {
             const ask = typeof window.ncConfirm === "function"
                 ? window.ncConfirm({
-                    icon: "💬", eyebrow: "DELETE COMMENT", title: "Delete this comment?",
-                    message: "This can't be undone.", confirmText: "Delete comment", cancelText: "Keep it"
+                    icon: "💬",
+                    eyebrow: "DELETE COMMENT",
+                    title: "Delete this comment?",
+                    message: "This can't be undone.",
+                    confirmText: "Delete comment",
+                    cancelText: "Keep it"
                 })
-                : Promise.resolve(window.confirm("Delete this comment?"));
+                : Promise.resolve(
+                    window.confirm("Delete this comment?")
+                );
+
             if (!(await ask)) return;
+
             button.disabled = true;
+
             try {
-                await api("/nc/comments/" + encodeURIComponent(comment.id), { method: "DELETE" });
-                comments = comments.filter(c => String(c.id) !== String(comment.id));
-                render();
+                await api(
+                    "/nc/comments/" + encodeURIComponent(comment.id),
+                    { method: "DELETE" }
+                );
+
+                // Reload because deleting a parent also deletes its replies.
+                await load();
+
             } catch (error) {
                 toast(error.message);
                 button.disabled = false;
             }
+
             return;
         }
 
-        if (button.dataset.action === "edit") {
+        // Edit comment or reply.
+        if (action === "edit") {
             if (row.querySelector(".nc-th-edit")) return;
+
             const bubble = row.querySelector(".nc-th-bubble");
             const meta = row.querySelector(".nc-th-meta");
+
             const box = make("div", "nc-th-edit");
             const area = make("textarea");
+
             area.maxLength = MAX;
             area.value = comment.content || "";
+
             const actions = make("div", "nc-th-edit-actions");
+
             const save = make("button", "is-primary", "Save");
             save.type = "button";
+
             const cancel = make("button", "", "Cancel");
             cancel.type = "button";
+
             actions.append(save, cancel);
             box.append(area, actions);
-            bubble.hidden = true; meta.hidden = true;
+
+            bubble.hidden = true;
+            meta.hidden = true;
+
             bubble.after(box);
+
             area.focus();
-            area.setSelectionRange(area.value.length, area.value.length);
-            cancel.addEventListener("click", () => { box.remove(); bubble.hidden = false; meta.hidden = false; });
+            area.setSelectionRange(
+                area.value.length,
+                area.value.length
+            );
+
+            cancel.addEventListener("click", () => {
+                box.remove();
+                bubble.hidden = false;
+                meta.hidden = false;
+            });
+
             save.addEventListener("click", async () => {
                 const updated = area.value.trim();
-                if (!updated) { toast("A comment cannot be empty."); area.focus(); return; }
+
+                if (!updated) {
+                    toast("A comment cannot be empty.");
+                    area.focus();
+                    return;
+                }
+
                 save.disabled = true;
                 save.textContent = "Saving...";
+
                 try {
-                    const result = await api("/nc/comments/" + encodeURIComponent(comment.id), {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json", "X-NC-Page": pageSource },
-                        body: JSON.stringify({ content: updated, source: pageSource })
-                    });
-                    const i = comments.findIndex(c => String(c.id) === String(comment.id));
-                    if (i !== -1) comments[i] = result.comment || { ...comments[i], content: updated, is_edited: true };
+                    const result = await api(
+                        "/nc/comments/" + encodeURIComponent(comment.id),
+                        {
+                            method: "PATCH",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "X-NC-Page": pageSource
+                            },
+                            body: JSON.stringify({
+                                content: updated,
+                                source: pageSource
+                            })
+                        }
+                    );
+
+                    const i = comments.findIndex(
+                        c => String(c.id) === String(comment.id)
+                    );
+
+                    if (i !== -1) {
+                        comments[i] = result.comment || {
+                            ...comments[i],
+                            content: updated,
+                            is_edited: true
+                        };
+                    }
+
                     render();
+
                 } catch (error) {
                     toast(error.message);
                     save.disabled = false;
@@ -379,7 +675,77 @@
             });
         }
     });
+    // Submit a reply to a top-level comment.
+    
+    // Submit a reply to a top-level comment.
+    listEl.addEventListener("submit", async event => {
+        const replyForm = event.target.closest(".nc-th-reply-form");
 
+        if (!replyForm) return;
+
+        event.preventDefault();
+
+        const replyInput = replyForm.querySelector("textarea");
+        const submitButton = replyForm.querySelector(
+            'button[type="submit"]'
+        );
+
+        const content = replyInput.value.trim();
+
+        const parentCommentId = Number(
+            replyForm.dataset.parentCommentId
+        );
+
+        if (!content) {
+            toast("Please enter a reply.");
+            replyInput.focus();
+            return;
+        }
+
+        if (content.length > MAX) {
+            toast("Replies cannot exceed 1,000 characters.");
+            return;
+        }
+
+        if (!parentCommentId || parentCommentId <= 0) {
+            toast("The parent comment could not be identified.");
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Sending...";
+        replyInput.disabled = true;
+
+        try {
+            await api(
+                "/nc/posts/" + encodeURIComponent(postId) + "/comments",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-NC-Page": pageSource
+                    },
+                    body: JSON.stringify({
+                        content: content,
+                        parent_comment_id: parentCommentId
+                    })
+                }
+            );
+
+            replyForm.reset();
+
+            // Reload the complete comment hierarchy from PostgreSQL.
+            await load();
+
+        } catch (error) {
+            toast(error.message);
+
+        } finally {
+            replyInput.disabled = false;
+            submitButton.disabled = false;
+            submitButton.textContent = "Reply";
+        }
+    });
     syncSend();
     load().then(() => {
         // Coming from a notification (".../posts/12#comments"): bring the section into view.
@@ -387,6 +753,4 @@
     });
 })();
 </script>
-{# Custom delete confirmation: included here so the thread works on any page without extra setup. #}
-{% include 'nc/confirm_dialog.html' %}
 {% endif %}

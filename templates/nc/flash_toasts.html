@@ -1,0 +1,121 @@
+{# templates/nc/flash_toasts.html
+   Pop-up toasts for flashed messages on pages that do NOT extend base.html (login, register, forgot password).
+   Include it once, INSIDE a block that the parent template renders:
+
+       {% include 'nc/flash_toasts.html' %}
+
+   Pages that extend base.html do not need it: base.html already shows flashed messages as toasts.
+   Optional: set nc_toast_success_title to change the heading of success toasts. #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<style>
+    .nc-toast-container {
+        position: fixed;
+        top: 22px;
+        right: 22px;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: min(380px, calc(100vw - 32px));
+    }
+
+    .nc-toast {
+        --toast-accent: #36a977;
+        --toast-tint: #e2f8ec;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 16px;
+        background: #fff;
+        color: #28243a;
+        border: 1px solid #e7e1f2;
+        border-left: 5px solid var(--toast-accent);
+        border-radius: 16px;
+        box-shadow: 0 12px 35px rgba(35, 25, 65, .16);
+        animation: nc-toast-in .3s ease-out;
+    }
+
+    .nc-toast--error   { --toast-accent: #d95757; --toast-tint: #fdeaea; }
+    .nc-toast--warning { --toast-accent: #d18a32; --toast-tint: #fdf1de; }
+    .nc-toast--info    { --toast-accent: #7957b9; --toast-tint: #efe9fa; }
+
+    .nc-toast-icon {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--toast-tint);
+        color: var(--toast-accent);
+        font-weight: 800;
+    }
+
+    .nc-toast-content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .nc-toast-content strong {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 14px;
+    }
+
+    .nc-toast-content p {
+        margin: 0;
+        color: #706a80;
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-toast-close {
+        border: 0;
+        background: transparent;
+        color: #827b91;
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    @keyframes nc-toast-in {
+        from { opacity: 0; transform: translateY(-10px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 480px) {
+        .nc-toast-container {
+            top: 12px;
+            right: 12px;
+            width: calc(100vw - 24px);
+        }
+    }
+</style>
+
+<div class="nc-toast-container" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+        {% set kind = category if category in ['success', 'error', 'warning', 'info'] else 'success' %}
+        <div class="nc-toast nc-toast--{{ kind }}" role="status">
+            <span class="nc-toast-icon" aria-hidden="true">{{ {'success': '✓', 'error': '!', 'warning': '!', 'info': 'i'}[kind] }}</span>
+
+            <div class="nc-toast-content">
+                <strong>
+                    {% if kind == 'success' %}{{ nc_toast_success_title|default('Welcome to Nodigo Circles!', true) }}{% else %}Nodigo Circles{% endif %}
+                </strong>
+                <p>{{ message }}</p>
+            </div>
+
+            <button type="button" class="nc-toast-close" aria-label="Dismiss notification">&times;</button>
+        </div>
+    {% endfor %}
+</div>
+
+<script>
+    document.querySelector('.nc-toast-container').addEventListener('click', event => {
+        if (event.target.closest('.nc-toast-close')) event.target.closest('.nc-toast').remove();
+    });
+</script>
+{% endif %}
+{% endwith %}

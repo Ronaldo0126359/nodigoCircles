@@ -1,5 +1,3 @@
-{% include 'nc/photo_viewer.html' %}
-{% include 'nc/comments_modal.html' %} 
 {% set nav_display_name = display_name|default(session.get('display_name') or session.get('username') or 'Member', true) %} {% set nav_avatar_initials = avatar_initials|default(nav_display_name[:1]|upper, true) %}
 <!doctype html>
 <html lang="en">
@@ -10,8 +8,10 @@
         <title>{% block title %}Nodigo Circles{% endblock %} · Nodigo Circles</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/nodigo_circles.css') }}">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nc_post_actions.css') }}">
         <style id="nc-profile-presence-overrides">
             /* Keep the initials avatar above the cover artwork when it overlaps the banner. */
+            
             .mini-profile-card .mini-cover {
                 position: relative;
                 z-index: 0;
@@ -524,7 +524,745 @@
             }
 
             /** End **/
-            
+            /** Date Added: Nov 30, 2026 **/
+            /* =========================================
+            FACEBOOK-STYLE POST MEDIA GALLERY
+            ========================================= */
+
+            .nc-post-media {
+                width: 100%;
+                margin-top: 12px;
+                overflow: hidden;
+                border-radius: 12px;
+            }
+
+            .nc-fb-gallery {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: repeat(2, minmax(0, 230px));
+                gap: 3px;
+                width: 100%;
+                max-height: 463px;
+                overflow: hidden;
+                background: var(--paper, #f5f1f8);
+            }
+
+            .nc-fb-gallery-item {
+                position: relative;
+                min-width: 0;
+                min-height: 0;
+                overflow: hidden;
+                background: #e8e5eb;
+            }
+
+            .nc-fb-gallery-item a {
+                display: block;
+                width: 100%;
+                height: 100%;
+                position: relative;
+            }
+
+            .nc-fb-gallery-item img,
+            .nc-fb-gallery-item video {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+
+            /* 1 PHOTO */
+            .nc-fb-gallery-count-1 {
+                grid-template-columns: 1fr;
+                grid-template-rows: minmax(220px, 460px);
+            }
+
+            .nc-fb-gallery-count-1 .nc-fb-gallery-item {
+                grid-column: 1;
+                grid-row: 1;
+            }
+
+            /* 2 PHOTOS */
+            .nc-fb-gallery-count-2 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: minmax(220px, 360px);
+            }
+
+            /* 3 PHOTOS */
+            .nc-fb-gallery-count-3 {
+                grid-template-columns: 1.3fr 1fr;
+                grid-template-rows: repeat(2, minmax(0, 180px));
+            }
+
+            .nc-fb-gallery-count-3 .nc-fb-gallery-item:first-child {
+                grid-row: 1 / 3;
+            }
+
+            /* 4 PHOTOS */
+            .nc-fb-gallery-count-4 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: repeat(2, minmax(0, 220px));
+            }
+
+            /* 5 OR MORE PHOTOS */
+            .nc-fb-gallery-count-5 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: repeat(3, minmax(0, 150px));
+            }
+
+            .nc-fb-gallery-count-5 .nc-fb-gallery-item:first-child {
+                grid-column: 1 / 3;
+                grid-row: 1;
+            }
+
+            .nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(2) {
+                grid-column: 1;
+                grid-row: 2;
+            }
+
+            .nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(3) {
+                grid-column: 2;
+                grid-row: 2;
+            }
+
+            .nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(4) {
+                grid-column: 1;
+                grid-row: 3;
+            }
+
+            .nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(5) {
+                grid-column: 2;
+                grid-row: 3;
+            }
+
+            /* + MORE OVERLAY */
+            .nc-fb-gallery-more a {
+                position: relative;
+            }
+
+            .nc-fb-gallery-overlay {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: #fff;
+                background: rgba(0, 0, 0, 0.58);
+                font-size: clamp(25px, 4vw, 38px);
+                font-weight: 700;
+                pointer-events: none;
+            }
+
+            /* HOVER EFFECT */
+            .nc-fb-gallery-item img {
+                transition: transform 0.25s ease;
+            }
+
+            .nc-fb-gallery-item a:hover img {
+                transform: scale(1.035);
+            }
+
+            /* MOBILE */
+            @media (max-width: 600px) {
+                .nc-fb-gallery {
+                    grid-template-rows: repeat(2, minmax(0, 150px));
+                }
+
+                .nc-fb-gallery-count-1 {
+                    grid-template-rows: minmax(180px, 350px);
+                }
+
+                .nc-fb-gallery-count-2 {
+                    grid-template-rows: minmax(160px, 240px);
+                }
+
+                .nc-fb-gallery-count-3 {
+                    grid-template-rows: repeat(2, minmax(0, 130px));
+                }
+
+                .nc-fb-gallery-count-4 {
+                    grid-template-rows: repeat(2, minmax(0, 150px));
+                }
+
+                .nc-fb-gallery-count-5 {
+                    grid-template-rows: repeat(3, minmax(0, 110px));
+                }
+            }
+
+/* =========================================
+   NODIGO CIRCLES - POST MEDIA GALLERY
+   Consolidated responsive gallery
+========================================= */
+
+.nc-post-media {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 14px;
+    overflow: hidden;
+    border-radius: 15px;
+    background: var(--line, #e6dff0);
+    box-sizing: border-box;
+}
+
+.nc-fb-gallery {
+    display: grid;
+    width: 100%;
+    max-width: 100%;
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    gap: 3px;
+    overflow: hidden;
+    max-height: none;
+    background: var(--line, #e6dff0);
+    box-sizing: border-box;
+}
+
+.nc-fb-gallery-item {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #17131d;
+}
+
+.nc-fb-gallery-link {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: pointer;
+    background: #17131d;
+}
+
+.nc-fb-gallery-item img,
+.nc-fb-gallery-item video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0;
+    border: 0;
+    object-fit: cover;
+    transition: transform .3s ease;
+}
+
+@media (hover: hover) {
+    .nc-fb-gallery-link:hover img {
+        transform: scale(1.035);
+    }
+}
+
+/* ONE MEDIA ITEM */
+.nc-fb-gallery-count-1 {
+    display: block;
+}
+
+.nc-fb-gallery-count-1 .nc-fb-gallery-item {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 520px;
+}
+
+.nc-fb-gallery-count-1 .nc-fb-gallery-item img {
+    object-fit: contain;
+}
+
+/* TWO MEDIA ITEMS */
+.nc-fb-gallery-count-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: clamp(170px, 32vw, 320px);
+}
+
+/* THREE MEDIA ITEMS */
+.nc-fb-gallery-count-3 {
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: clamp(230px, 40vw, 410px);
+}
+
+.nc-fb-gallery-count-3 .nc-fb-gallery-item:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.nc-fb-gallery-count-3 .nc-fb-gallery-item:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-count-3 .nc-fb-gallery-item:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+/* FOUR MEDIA ITEMS */
+.nc-fb-gallery-count-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: clamp(150px, 25vw, 260px);
+}
+
+/* FIVE OR MORE MEDIA ITEMS */
+.nc-fb-gallery-count-5 {
+    grid-template-columns: 1.35fr 1fr 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: clamp(250px, 42vw, 430px);
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(3) {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(4) {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(5) {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+/* MORE MEDIA OVERLAY */
+.nc-fb-gallery-more {
+    position: relative;
+}
+
+.nc-fb-gallery-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    color: #fff;
+    background: rgba(0, 0, 0, .62);
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 750;
+    letter-spacing: -1px;
+    cursor: pointer;
+    pointer-events: none;
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+}
+
+/* HIDDEN VIEWER ITEMS */
+.nc-gallery-hidden-viewer-images[hidden] {
+    display: none !important;
+}
+
+/* MOBILE */
+@media (max-width: 560px) {
+    .nc-post-media {
+        border-radius: 11px;
+    }
+
+    .nc-fb-gallery {
+        gap: 2px;
+    }
+
+    .nc-fb-gallery-count-2 {
+        grid-auto-rows: clamp(145px, 42vw, 230px);
+    }
+
+    .nc-fb-gallery-count-3 {
+        height: clamp(220px, 65vw, 320px);
+    }
+
+    .nc-fb-gallery-count-4 {
+        grid-auto-rows: clamp(125px, 39vw, 190px);
+    }
+
+    .nc-fb-gallery-count-5 {
+        height: clamp(225px, 65vw, 310px);
+        grid-template-columns: 1.2fr 1fr 1fr;
+    }
+
+    .nc-fb-gallery-overlay {
+        font-size: 25px;
+    }
+}
+
+/* ==========================================================
+   SHARED COMMUNITY POST DESIGN
+   Match profile_details.html exactly
+   Applied to the home feed
+========================================================== */
+
+#postFeed .nc-profile-post {
+    padding: 17px;
+    min-width: 0;
+    position: relative;
+    overflow: visible;
+    box-sizing: border-box;
+}
+
+#postFeed .nc-profile-post + .nc-profile-post {
+    margin-top: 14px;
+}
+
+/* POST HEADER */
+
+#postFeed .nc-profile-post .post-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    position: relative;
+    overflow: visible;
+}
+
+#postFeed .nc-profile-post .nc-feed-avatar-link {
+    display: inline-flex;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    text-decoration: none;
+}
+
+#postFeed .nc-profile-post .post-person {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+#postFeed .nc-profile-post .post-author-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+#postFeed .nc-profile-post .post-author {
+    /** color: var(--text, #30263e); **/
+    font-size: 14px;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+#postFeed .nc-profile-post .post-author:hover {
+    color: var(--plum, #7957b9);
+    text-decoration: underline;
+}
+
+#postFeed .nc-profile-post .post-context {
+    color: var(--muted, #81788f);
+    font-size: 12px;
+}
+
+#postFeed .nc-profile-post .post-time {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    color: var(--muted, #81788f);
+    font-size: 11px;
+}
+
+#postFeed .nc-profile-post .nc-profile-handle {
+    color: var(--muted, #81788f);
+    text-decoration: none;
+}
+
+#postFeed .nc-profile-post .nc-profile-handle:hover {
+    color: var(--plum, #7957b9);
+    text-decoration: underline;
+}
+
+/* POST CONTENT */
+#postFeed .nc-profile-post .post-copy {
+    display: block;
+    width: 100%;
+    margin: 8px 0 0;
+    padding: 0;
+    color: var(--text, #30263e);
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+
+/* POST CATEGORY */
+
+#postFeed .nc-profile-post .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 13px;
+}
+
+#postFeed .nc-profile-post .tag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 5px 9px;
+    background: var(--surface-soft, #f4f0fa);
+    color: var(--plum, #7957b9);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+/* POST STATISTICS */
+
+#postFeed .nc-profile-post .post-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+    color: var(--muted, #81788f);
+    font-size: 11px;
+}
+
+/* POST ACTIONS */
+
+#postFeed .nc-profile-post .post-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line, #e6dff0);
+}
+
+#postFeed .nc-profile-post .post-actions .action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted, #81788f);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    font-weight: 800;
+}
+
+#postFeed .nc-profile-post .post-actions .action:hover {
+    background: var(--paper, #f5f1f8);
+    color: var(--plum, #7957b9);
+}
+
+#postFeed .nc-profile-post .post-actions .action:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+#postFeed .nc-profile-post .nc-post-action-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+#postFeed .nc-profile-post .nc-post-action-form .action {
+    font: inherit;
+}
+
+/* POST MEDIA */
+#postFeed .nc-profile-post .nc-post-media {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 6px 0 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line, #e6dff0);
+    border-radius: 13px;
+    background: #17131d;
+    box-sizing: border-box;
+}
+
+#postFeed .nc-profile-post .nc-post-media a {
+    display: block;
+}
+
+#postFeed .nc-profile-post .nc-post-media img,
+#postFeed .nc-profile-post .nc-post-media video {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    max-height: 520px;
+    object-fit: contain;
+    margin: 0;
+    background: #17131d;
+}
+
+/* THREE-DOT POST MENU */
+
+#postFeed .nc-profile-post .nc-post-menu {
+    position: relative;
+    flex: 0 0 auto;
+    margin-left: auto;
+    z-index: 20;
+}
+
+#postFeed .nc-profile-post .nc-post-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink, #30263e);
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#postFeed .nc-profile-post .nc-post-menu-trigger:hover {
+    background: var(--paper, #f5f1f8);
+}
+
+#postFeed .nc-profile-post .nc-post-menu-dropdown {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+    z-index: 1000;
+    width: 190px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--card);
+    box-shadow: 0 12px 35px rgba(30, 20, 45, .15);
+}
+
+#postFeed .nc-profile-post .nc-post-menu-dropdown[hidden] {
+    display: none !important;
+}
+
+#postFeed .nc-profile-post .nc-post-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+#postFeed .nc-profile-post .nc-post-menu-item:hover {
+    background: var(--paper);
+}
+
+#postFeed .nc-profile-post .nc-post-menu-icon {
+    width: 19px;
+    text-align: center;
+    font-size: 17px;
+}
+
+#postFeed .nc-profile-post .nc-post-menu-divider {
+    height: 1px;
+    margin: 5px 7px;
+    background: var(--line);
+}
+
+#postFeed .nc-profile-post .nc-post-delete-item {
+    color: #dc3545;
+}
+
+#postFeed .nc-profile-post .nc-delete-post-form {
+    margin: 0;
+    padding: 0;
+}
+
+/* MOBILE - SAME AS PROFILE PAGE */
+
+@media (max-width: 520px) {
+    #postFeed .nc-profile-post {
+        padding: 14px;
+    }
+
+    #postFeed .nc-profile-post .post-header {
+        gap: 9px;
+    }
+
+    #postFeed .nc-profile-post .nc-feed-avatar-link {
+        flex-basis: 38px;
+        width: 38px;
+        height: 38px;
+    }
+
+    #postFeed .nc-profile-post .nc-post-media img,
+    #postFeed .nc-profile-post .nc-post-media video {
+        max-height: 420px;
+    }
+
+    #postFeed .nc-profile-post .post-actions {
+        gap: 2px;
+    }
+
+    #postFeed .nc-profile-post .post-actions .action {
+        padding: 8px 7px;
+        font-size: 11px;
+    }
+
+    #postFeed .nc-profile-post .nc-post-menu-dropdown {
+        width: 175px;
+    }
+}
+/* Shared spacing for post lists on Home and Profile */
+.nc-post-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* Prevent individual post margins from adding extra spacing */
+.nc-post-list > .nc-post-card {
+    margin: 0 !important;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+/* Shared post author name styling */
+.nc-post-card .post-author {
+    color: var(--ink, #30263e);
+    font-size: 14px;
+    font-weight: 750;
+    text-decoration: none;
+    transition: color .2s ease;
+}
+
+.nc-post-card .post-author:hover {
+    color: var(--plum, #7957b9);
+    text-decoration: underline;
+}
+
         </style> {% block head %}{% endblock %} 
     </head><body data-nc-theme="{{ nc_saved_theme|default('light', true) }}"><script id="nc-flash-messages" type="application/json">
         {{ get_flashed_messages(with_categories=true)|tojson }}
@@ -558,7 +1296,9 @@
                         <summary class="top-profile" id="topProfileToggle" aria-haspopup="true" aria-expanded="false" aria-controls="topProfileMenu">
                             <span class="avatar avatar-small avatar-plum">{{ nav_avatar_initials }}</span>
                             <span class="top-profile-name">{{ nav_display_name }}</span>
+                            <!--
                             <span class="chevron" aria-hidden="true">⌄</span>
+                            -->
                         </summary>
                         <div class="top-profile-menu" id="topProfileMenu" role="menu">
                             <div class="top-profile-menu-heading">
@@ -633,7 +1373,7 @@
                     </a>
                     <a class="side-link {% if active_page == 'saved' %}active{% endif %}" href="/nodigo-circles/saved">
                         <span class="side-icon">⚑</span> Saved bits </a>
-                    <a class="side-link {% if active_page == 'profile' %}active{% endif %}" href="/nodigo-circles/profile">
+                    <a class="side-link {% if active_page == 'profile' %}active{% endif %}" href="{{ url_for('nc_profile_details', username=session.get('username')) }}">
                         <span class="side-icon">☺</span> My space </a>
                     <a class="side-link {% if active_page == 'settings' %}active{% endif %}" href="/nc/settings">
                         <span class="side-icon">⚙</span> Settings </a>
@@ -742,38 +1482,46 @@
                 </section> {% endblock %}
             </aside>
         </main>
-        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        {# Shared dialogs and viewers: included once for every page #}
+{% include 'nc/photo_viewer.html' %}
+{% include 'nc/comments_modal.html' %}
+{% include 'nc/post_dialog.html' %}
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
         <div hidden data-nc-dm-live-root data-current-user-id="{{ session.get('user_id') or '' }}" data-sidebar-data-url="{{ url_for('nc_messages_sidebar_data') }}" data-presence-url="{{ url_for('nc_messages_presence') }}"></div>
         <script src="{{ url_for('static', filename='js/nodigo_circles.js') }}" defer></script>
         <script src="{{ url_for('static', filename='js/nc_presence.js') }}" defer></script>
         <script src="https://cdn.socket.io/4.8.4/socket.io.min.js" crossorigin="anonymous"></script>
         <script src="{{ url_for('static', filename='js/nc_dm_live.js') }}"></script>
+        <script src="{{ url_for('static', filename='js/nc_post_card.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/nc_post_actions.js') }}" defer></script>
         <script>
             // Profile introduction editor with AJAX saving.
             (() => {
                     const form = document.getElementById('ncIntroductionForm');
-                    const openButton = document.querySelector('[data-nc-intro-open]');
+                    //const openButton = document.querySelector('[data-nc-intro-open]');
                     const cancelButton = document.querySelector('[data-nc-intro-cancel]');
                     const textarea = document.getElementById('ncIntroductionInput');
                     const count = document.querySelector('[data-nc-intro-count]');
                     const introText = document.querySelector('[data-nc-intro-text]');
-                    if (!form || !openButton || !cancelButton || !textarea || !count) return;
+                    if (!form || !cancelButton || !textarea || !count) return;
+                    //if (!form || !openButton || !cancelButton || !textarea || !count) return;
                     const saveButton = form.querySelector('[type="submit"]');
                     const closeForm = () => {
                         form.hidden = true;
-                        openButton.hidden = false;
-                        openButton.setAttribute('aria-expanded', 'false');
+                        //openButton.hidden = false;
+                        //openButton.setAttribute('aria-expanded', 'false');
                         textarea.value = textarea.dataset.savedValue || '';
                         count.textContent = String(textarea.value.length);
                     };
                     textarea.dataset.savedValue = textarea.value;
-                    openButton.addEventListener('click', () => {
-                        form.hidden = false;
-                        openButton.hidden = true;
-                        openButton.setAttribute('aria-expanded', 'true');
-                        textarea.dataset.savedValue = textarea.value;
-                        textarea.focus();
-                    });
+                    //openButton.addEventListener('click', () => {
+                        //form.hidden = false;
+                        //openButton.hidden = true;
+                        //openButton.setAttribute('aria-expanded', 'true');
+                        //textarea.dataset.savedValue = textarea.value;
+                        //textarea.focus();
+                    //});
                     cancelButton.addEventListener('click', function(event) {
                         event.preventDefault();
                         // Restore the original introduction.
@@ -783,8 +1531,8 @@
                         // Close the editor.
                         form.hidden = true;
                         // Show the Edit Introduction button again.
-                        openButton.hidden = false;
-                        openButton.setAttribute('aria-expanded', 'false');
+                        //openButton.hidden = false;
+                        //openButton.setAttribute('aria-expanded', 'false');
                     });
                     form.addEventListener('submit', async function(event) {
                         event.preventDefault();

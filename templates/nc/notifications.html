@@ -113,6 +113,118 @@
         color: #877b91;
         font-size: 12px;
     }
+
+/* =========================================================
+   Nodigo Circles - Notifications Dark Theme
+   ========================================================= */
+
+body[data-nc-theme="dark"] .nc-notifications-page-header h1 {
+    color: #f4edff;
+}
+
+body[data-nc-theme="dark"] .nc-notifications-page-header p {
+    color: #b8abc9;
+}
+
+/* Notification list */
+body[data-nc-theme="dark"] .nc-notifications-page-list {
+    background: transparent;
+}
+
+/* Individual notification cards */
+body[data-nc-theme="dark"] .nc-notification-full-item {
+    background: #211b29;
+    border: 1px solid #3b3048;
+    color: #eee6f7;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+/* Unread notifications */
+body[data-nc-theme="dark"] .nc-notification-full-item.is-unread {
+    background: #2b2038;
+    border-color: #7856ad;
+}
+
+/* Hover effect */
+body[data-nc-theme="dark"] .nc-notification-full-item:hover {
+    background: #30253d;
+    border-color: #9570c5;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.25);
+    transform: translateY(-1px);
+}
+
+/* Notification title */
+body[data-nc-theme="dark"] .nc-notification-full-item .nc-notification-copy strong {
+    display: block;
+    color: #f4edff;
+}
+
+/* Notification message */
+body[data-nc-theme="dark"] .nc-notification-full-item .nc-notification-copy > span {
+    display: block;
+    color: #d1c5df;
+    line-height: 1.5;
+}
+
+/* Notification date and username */
+body[data-nc-theme="dark"] .nc-notification-full-item .nc-notification-copy small {
+    display: block;
+    color: #a99bb9;
+}
+
+/* Notification icon */
+body[data-nc-theme="dark"] .nc-notification-full-item .nc-notification-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: #382b49;
+    color: #d7baff;
+}
+
+/* Unread indicator */
+body[data-nc-theme="dark"] .nc-notification-full-item .nc-notification-unread-dot {
+    background: #b58aff;
+    box-shadow: 0 0 8px rgba(181, 138, 255, 0.5);
+}
+
+/* Empty notification state */
+body[data-nc-theme="dark"] .nc-notifications-page-empty {
+    background: #211b29;
+    border: 1px dashed #554365;
+}
+
+body[data-nc-theme="dark"] .nc-notifications-page-empty h2 {
+    color: #f4edff;
+}
+
+body[data-nc-theme="dark"] .nc-notifications-page-empty p {
+    color: #b8abc9;
+}
+
+/* Mark all as read button */
+body[data-nc-theme="dark"] .nc-notifications-all-read {
+    background: #7856ad;
+    color: #ffffff;
+}
+
+body[data-nc-theme="dark"] .nc-notifications-all-read:hover {
+    background: #906bc5;
+}
+
+/* Keyboard accessibility */
+body[data-nc-theme="dark"] .nc-notification-full-item:focus-visible,
+body[data-nc-theme="dark"] .nc-notifications-all-read:focus-visible {
+    outline: 2px solid #c5a3ff;
+    outline-offset: 3px;
+}
+
 </style> {% endblock %} {% block content %} <section class="card pad nc-notifications-page">
     <header class="nc-notifications-page-header">
         <div>

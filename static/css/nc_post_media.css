@@ -1,0 +1,405 @@
+/* ==========================================================================
+   Nodigo Circles - post media (photos, video, music)
+   Loaded once from base.html. Used by templates/nc/post_media_gallery.html.
+
+   Replaces: the .nc-post-media rules that were repeated in base, home, profile and
+   post detail; the two generations of .nc-fb-gallery rules in base; the unused
+   .nc-gallery*, .nc-feed-gallery* and .nc-post-media-gallery* families;
+   and the music chip styles that lived inside photo_viewer.html.
+   ========================================================================== */
+
+/* ---- Frame around a post's photos / video ------------------------------------ */
+.nc-post-media {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 13px;
+    overflow: hidden;
+    border: 1px solid var(--line, #e6dff0);
+    border-radius: 13px;
+    background: #17131d;
+    box-sizing: border-box;
+}
+
+.nc-post-media a {
+    display: block;
+}
+
+.nc-post-media a > img {
+    cursor: zoom-in;
+}
+
+.nc-post-media img,
+.nc-post-media video {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    max-height: 520px;
+    object-fit: contain;
+    margin: 0;
+    background: #17131d;
+}
+
+@media (max-width: 520px) {
+    .nc-post-media img,
+    .nc-post-media video {
+        max-height: 420px;
+    }
+}
+
+/* ---- Photo grid (1 to 5 tiles, "+N" on the last one) ----------------------- */
+.nc-fb-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nc-fb-gallery-item a {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.nc-fb-gallery-count-1 {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(220px, 460px);
+}
+
+.nc-fb-gallery-count-1 .nc-fb-gallery-item {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-count-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nc-fb-gallery-count-3 {
+    grid-template-rows: repeat(2, minmax(0, 180px));
+}
+
+.nc-fb-gallery-count-3 .nc-fb-gallery-item:first-child {
+    grid-row: 1 / 3;
+}
+
+.nc-fb-gallery-count-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nc-fb-gallery-count-5 {
+    grid-template-rows: repeat(3, minmax(0, 150px));
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:first-child {
+    grid-column: 1 / 3;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-more a {
+    position: relative;
+}
+
+.nc-fb-gallery-overlay {
+    font-size: clamp(25px, 4vw, 38px);
+}
+
+.nc-fb-gallery-item img {
+    transition: transform 0.25s ease;
+}
+
+.nc-fb-gallery-item a:hover img {
+    transform: scale(1.035);
+}
+
+@media (max-width: 600px) {
+    .nc-fb-gallery {
+        grid-template-rows: repeat(2, minmax(0, 150px));
+    }
+    .nc-fb-gallery-count-1 {
+        grid-template-rows: minmax(180px, 350px);
+    }
+    .nc-fb-gallery-count-2 {
+        grid-template-rows: minmax(160px, 240px);
+    }
+    .nc-fb-gallery-count-3 {
+        grid-template-rows: repeat(2, minmax(0, 130px));
+    }
+    .nc-fb-gallery-count-4 {
+        grid-template-rows: repeat(2, minmax(0, 150px));
+    }
+    .nc-fb-gallery-count-5 {
+        grid-template-rows: repeat(3, minmax(0, 110px));
+    }
+}
+
+.nc-fb-gallery {
+    display: grid;
+    width: 100%;
+    max-width: 100%;
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    gap: 3px;
+    overflow: hidden;
+    max-height: none;
+    background: var(--line, #e6dff0);
+    box-sizing: border-box;
+}
+
+.nc-fb-gallery-item {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #17131d;
+}
+
+.nc-fb-gallery-link {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: pointer;
+    background: #17131d;
+}
+
+.nc-fb-gallery-item img, .nc-fb-gallery-item video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0;
+    border: 0;
+    object-fit: cover;
+    transition: transform .3s ease;
+}
+
+@media (hover: hover) {
+    .nc-fb-gallery-link:hover img {
+        transform: scale(1.035);
+    }
+}
+
+.nc-fb-gallery-count-1 {
+    display: block;
+}
+
+.nc-fb-gallery-count-1 .nc-fb-gallery-item {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 520px;
+}
+
+.nc-fb-gallery-count-1 .nc-fb-gallery-item img {
+    object-fit: contain;
+}
+
+.nc-fb-gallery-count-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: clamp(170px, 32vw, 320px);
+}
+
+.nc-fb-gallery-count-3 {
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: clamp(230px, 40vw, 410px);
+}
+
+.nc-fb-gallery-count-3 .nc-fb-gallery-item:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.nc-fb-gallery-count-3 .nc-fb-gallery-item:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-count-3 .nc-fb-gallery-item:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.nc-fb-gallery-count-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: clamp(150px, 25vw, 260px);
+}
+
+.nc-fb-gallery-count-5 {
+    grid-template-columns: 1.35fr 1fr 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: clamp(250px, 42vw, 430px);
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(3) {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(4) {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.nc-fb-gallery-count-5 .nc-fb-gallery-item:nth-child(5) {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.nc-fb-gallery-more {
+    position: relative;
+}
+
+.nc-fb-gallery-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    color: #fff;
+    background: rgba(0, 0, 0, .62);
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 750;
+    letter-spacing: -1px;
+    cursor: pointer;
+    pointer-events: none;
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+}
+
+.nc-gallery-hidden-viewer-images[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 560px) {
+    .nc-fb-gallery {
+        gap: 2px;
+    }
+    .nc-fb-gallery-count-2 {
+        grid-auto-rows: clamp(145px, 42vw, 230px);
+    }
+    .nc-fb-gallery-count-3 {
+        height: clamp(220px, 65vw, 320px);
+    }
+    .nc-fb-gallery-count-4 {
+        grid-auto-rows: clamp(125px, 39vw, 190px);
+    }
+    .nc-fb-gallery-count-5 {
+        height: clamp(225px, 65vw, 310px);
+        grid-template-columns: 1.2fr 1fr 1fr;
+    }
+    .nc-fb-gallery-overlay {
+        font-size: 25px;
+    }
+}
+
+/* ---- Videos inside the grid keep their full frame (never cropped) ------------ */
+.nc-fb-gallery-video-wrapper {
+    width: 100%;
+    height: 100%;
+}
+
+.nc-fb-gallery-item video {
+    object-fit: contain;
+    background: #000;
+}
+
+/* ---- Music chip on the photos ------------------------------------------------ */
+.nc-music {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    padding: 5px 14px 5px 5px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: rgba(18, 12, 28, .74);
+    backdrop-filter: blur(6px);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.nc-music audio {
+    display: none;
+}
+
+.nc-music-toggle {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: #4a3479;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.nc-music-toggle:focus-visible {
+    outline: 3px solid #a993df;
+    outline-offset: 2px;
+}
+
+.nc-music-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nc-music-bars {
+    display: none;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+}
+
+.nc-music-bars i {
+    display: block;
+    width: 3px;
+    height: 100%;
+    border-radius: 2px;
+    background: #c9b8f5;
+    transform-origin: bottom;
+    animation: ncMusicBar .9s ease-in-out infinite;
+}
+
+.nc-music-bars i:nth-child(2) {
+    animation-delay: .2s;
+}
+
+.nc-music-bars i:nth-child(3) {
+    animation-delay: .4s;
+}
+
+.nc-music.is-playing .nc-music-bars {
+    display: inline-flex;
+}
+
+.nc-music.is-playing .nc-music-toggle {
+    background: #a993df;
+    color: #fff;
+}

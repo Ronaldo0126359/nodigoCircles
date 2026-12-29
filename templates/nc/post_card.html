@@ -1,0 +1,356 @@
+{# ==========================================================
+   NODIGO CIRCLES - REUSABLE POST CARD
+   Used by home.html and profile_details.html
+========================================================== #}
+
+{% set post_id = post.post_id if post.post_id is defined else post.id %}
+
+{# AUTHOR INFORMATION: supports home feed and profile data #}
+{% set author_name =
+    post.author_display_name
+    if post.author_display_name is defined
+    else post.original_display_name
+    if post.original_display_name is defined
+    else post.display_name
+    if post.display_name is defined
+    else profile_user.display_name
+    if profile_user is defined
+    else 'Member'
+%}
+
+{% set author_username =
+    post.author_username
+    if post.author_username is defined
+    else post.original_username
+    if post.original_username is defined
+    else post.username
+    if post.username is defined
+    else profile_user.username
+    if profile_user is defined
+    else ''
+%}
+
+{% set author_user_id =
+    post.author_user_id
+    if post.author_user_id is defined
+    else post.original_user_id
+    if post.original_user_id is defined
+    else post.user_id
+    if post.user_id is defined
+    else none
+%}
+
+{% set author_initials =
+    post.author_initials
+    if post.author_initials is defined
+    else profile_initials
+    if profile_initials is defined
+    else author_name[:1]|upper
+%}
+
+{% set author_profile_url = url_for('nc_profile_details', username=author_username) %}
+
+{% set can_manage =
+    can_manage_post
+    if can_manage_post is defined
+    else is_own_profile
+    if is_own_profile is defined
+    else author_user_id is not none and author_user_id|string == session.get('user_id')|string
+%}
+
+{% set is_kudos_active = post.kudos_by_me|default(false, true) %}
+{% set is_saved = post.saved_by_me|default(false, true) %}
+
+
+<article class="card post nc-post-card nc-profile-post"
+         data-post-id="{{ post_id }}"
+         data-filter-card="{{ post.post_type|default('update', true) }}"
+         data-feed-kind="{{ post.feed_kind|default('post', true) }}">
+
+    <!-- =========================================
+         POST HEADER
+    ========================================== -->
+
+    <div class="post-header">
+
+        <a class="nc-feed-avatar-link"
+           href="{{ author_profile_url }}"
+           aria-label="View {{ author_name }}'s profile">
+
+            <span class="avatar avatar-plum">
+                {{ author_initials }}
+            </span>
+
+        </a>
+
+        <div class="post-person">
+
+            <div class="post-author-line">
+
+                <a class="post-author"
+                   href="{{ author_profile_url }}">
+                    {{ author_name }}
+                </a>
+
+                {% if post.post_type|default('update') == 'project' %}
+
+                    <span class="post-context">
+                        shared a project
+                    </span>
+
+                    <span class="pill">
+                        PROJECT DROP
+                    </span>
+
+                {% elif post.post_type|default('update') == 'question' %}
+
+                    <span class="post-context">
+                        asked the community
+                    </span>
+
+                    <span class="pill">
+                        OPEN QUESTION
+                    </span>
+
+                {% else %}
+
+                    <span class="post-context">
+                        shared an update
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <div class="post-time">
+
+                <a class="nc-profile-handle"
+                   href="{{ author_profile_url }}">
+                    @{{ author_username }}
+                </a>
+
+                · {{ post.created_at|user_datetime }}
+
+                {% if post.edited_at %}
+                    <span class="post-edited-label">
+                        · Edited
+                    </span>
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <!-- =========================================
+             POST OPTIONS
+        ========================================== -->
+
+        {% if can_manage %}
+
+            <div class="nc-post-menu">
+
+                <button type="button"
+                        class="nc-post-menu-trigger"
+                        aria-label="Post options"
+                        aria-haspopup="true"
+                        aria-expanded="false"
+                        title="Post options">
+
+                    <span aria-hidden="true">···</span>
+
+                </button>
+
+
+                <div class="nc-post-menu-dropdown" hidden>
+
+                    <!-- EDIT POST -->
+
+                    <button type="button"
+                            class="nc-post-menu-item nc-edit-post-trigger"
+                            data-post-id="{{ post_id }}"
+                            data-content="{{ post.content|default('', true)|e }}"
+                            data-post-type="{{ post.post_type|default('update', true) }}"
+                            data-edit-url="{{ url_for('nc_edit_post', post_id=post_id) }}">
+
+                        <span class="nc-post-menu-icon">✎</span>
+                        <span>Edit post</span>
+
+                    </button>
+
+
+                    <div class="nc-post-menu-divider"></div>
+
+
+                    <!-- DELETE POST -->
+
+                    <form method="POST"
+                          action="{{ url_for('nc_delete_post', post_id=post_id) }}"
+                          class="nc-delete-post-form">
+
+                        <button type="submit"
+                                class="nc-post-menu-item nc-post-delete-item">
+
+                            <span class="nc-post-menu-icon">⌫</span>
+                            <span>Delete post</span>
+
+                        </button>
+
+                    </form>
+
+                </div>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- =========================================
+         POST CONTENT
+    ========================================== -->
+
+    {% if post.content %}
+        <div class="post-copy">{{ post.content }}
+        </div>
+    {% endif %}
+
+
+    <!-- =========================================
+         SHARED MEDIA GALLERY
+    ========================================== -->
+
+    {% include 'nc/post_media_gallery.html' %}
+
+
+    <!-- =========================================
+         POST CATEGORY
+    ========================================== -->
+
+    <div class="tag-row">
+
+        <span class="tag">
+            {{ (post.post_type|default('update', true))|title }}
+        </span>
+
+    </div>
+
+
+    <!-- =========================================
+         POST STATISTICS
+    ========================================== -->
+
+    <div class="post-stats">
+
+        <span>
+            ↗ <b>{{ post.share_count|default(0, true) }}</b> shares
+        </span>
+
+    </div>
+
+
+    <!-- =========================================
+         POST ACTIONS
+    ========================================== -->
+
+    <div class="post-actions">
+
+
+        <!-- KUDOS -->
+
+        <button type="button"
+                class="action nc-kudos-button"
+                data-post-id="{{ post_id }}"
+                data-kudos="{{ 'true' if is_kudos_active else 'false' }}"
+                aria-pressed="{{ 'true' if is_kudos_active else 'false' }}">
+
+            <span class="nc-kudos-icon">
+                {{ '♥' if is_kudos_active else '♡' }}
+            </span>
+
+            <span>Kudos</span>
+
+            <span class="nc-kudos-count">
+                {{ post.kudos_count|default(0, true) }}
+            </span>
+
+        </button>
+
+
+        <!-- COMMENTS -->
+
+        <button type="button"
+                class="action nc-open-comments"
+                data-post-id="{{ post_id }}">
+
+            ▤ <span>Leave a note</span>
+
+            <span class="nc-comment-count">
+                {{ post.comment_count|default(0, true) }}
+            </span>
+
+        </button>
+
+
+        <!-- SHARE / REPOST -->
+
+        {% if post.shared_by_me|default(false) %}
+
+            <button type="button"
+                    class="action"
+                    disabled>
+
+                ✓ <span>Already passed on</span>
+
+            </button>
+
+        {% elif can_manage %}
+
+            <button type="button"
+                    class="action"
+                    disabled>
+
+                ✓ <span>Your post</span>
+
+            </button>
+
+        {% else %}
+
+            <form class="nc-post-action-form"
+                  method="POST"
+                  action="{{ url_for('nc_share_post', post_id=post_id) }}">
+
+                <button type="submit"
+                        class="action">
+
+                    ↗ <span>Pass it on</span>
+
+                </button>
+
+            </form>
+
+        {% endif %}
+
+
+        <!-- SAVE POST -->
+
+        <button type="button"
+                class="action nc-save-post"
+                data-post-id="{{ post_id }}"
+                data-saved="{{ 'true' if is_saved else 'false' }}">
+
+            <span class="nc-save-icon">
+                {{ '⚑' if is_saved else '♧' }}
+            </span>
+
+            <span class="nc-save-label">
+                {{ 'Saved' if is_saved else 'Save' }}
+            </span>
+
+        </button>
+
+
+    </div>
+
+</article>
