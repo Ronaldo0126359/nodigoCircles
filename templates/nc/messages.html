@@ -115,18 +115,6 @@
         white-space: nowrap;
     }
 
-    .nc-dm-peer-presence {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        flex: 0 0 auto;
-        white-space: nowrap;
-        color: #8a8192;
-        font-size: 9px;
-        font-weight: 650;
-        line-height: 1.3;
-    }
-
     .nc-dm-peer-presence i {
         display: inline-block;
         width: 7px;
@@ -136,17 +124,9 @@
         background: #a9a2b0;
     }
 
-    .nc-dm-peer-presence.is-online {
-        color: #21845b;
-    }
-
     .nc-dm-peer-presence.is-online i {
         background: #27b77a;
         box-shadow: 0 0 0 2px rgba(39, 183, 122, .13);
-    }
-
-    .nc-dm-peer-presence.is-offline {
-        color: #8a8192;
     }
 
     .nc-dm-peer-presence.is-offline i {
@@ -390,52 +370,6 @@
         background: #d28b43;
     }
 
-    .nc-dm-flashes {
-        display: grid;
-        gap: 8px;
-    }
-
-    .nc-dm-flash {
-        padding: 11px 14px;
-        border-radius: 10px;
-        background: #f6f1fb;
-        font-size: 12px;
-    }
-
-    .nc-dm-sidebar-list {
-        display: grid;
-        gap: 6px;
-        margin-top: 12px;
-    }
-
-    .nc-dm-sidebar-item {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        min-width: 0;
-        padding: 7px;
-        margin: 0 -7px;
-        border-radius: 10px;
-        text-decoration: none;
-        color: inherit;
-    }
-
-    .nc-dm-sidebar-item:hover {
-        background: #f7f3fa;
-    }
-
-    .nc-dm-sidebar-item .nc-dm-avatar {
-        width: 32px;
-        height: 32px;
-        flex-basis: 32px;
-        font-size: 10px;
-    }
-
-    .nc-dm-sidebar-copy {
-        flex: 1;
-        min-width: 0;
-    }
-
     .nc-dm-sidebar-copy strong,
     .nc-dm-sidebar-copy small {
         display: block;
@@ -452,16 +386,6 @@
         color: var(--muted, #81788f);
         font-size: 10px;
         margin-top: 2px;
-    }
-
-    .nc-dm-sidebar-unread {
-        flex: 0 0 auto;
-        border-radius: 99px;
-        padding: 2px 6px;
-        background: #7956bd;
-        color: #fff;
-        font-size: 9px;
-        font-weight: 900;
     }
 
     /* People search results: separate from the existing conversation filter. */
@@ -586,7 +510,7 @@
         <span class="eyebrow">PRIVATE CONVERSATIONS</span>
         <h1>Messages</h1>
         <p>Have a one-to-one conversation with someone in Nodigo Circles.</p>
-    </header> {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %} <div class="nc-dm-flashes" aria-live="polite"> {% for category, message in messages %} <div class="nc-dm-flash" role="status">{{ message }}</div> {% endfor %} </div> {% endif %} {% endwith %} <div class="nc-dm-layout">
+    </header> <div class="nc-dm-layout">
         <aside class="card pad nc-dm-inbox">
             <div class="card-heading">
                 <h2>Inbox</h2>

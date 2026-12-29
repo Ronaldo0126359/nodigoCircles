@@ -100,18 +100,33 @@
         color: white;
         background: #8b71d5;
         border: 3px solid rgba(255, 255, 255, .9);
-        font-size: 22px;
+        font-size: 18px;
     }
 
+    /* Decorative star */
     .nc-story-art {
         position: absolute;
         inset: 15px 4px 39px;
         display: grid;
         place-items: center;
         font-size: 46px;
-        opacity: .95;
+        color: #efe00d !important;
+        opacity: 0.95;
+        text-shadow:
+            0 2px 5px rgba(0, 0, 0, 0.45),
+            0 0 12px rgba(255, 255, 255, 0.25);
+    }
+    /* Moment caption */
+    .nc-story-caption {
+        color: #ffffff !important;
+        text-shadow: 0 2px 5px rgba(0, 0, 0, 0.75);
     }
 
+    /* Add moment label */
+    .nc-story-label {
+        color: #000000 !important;
+        /**text-shadow: 0 0px 5px rgba(0, 0, 0, 0.75); **/
+    }
     .nc-story-avatar {
         position: absolute;
         top: 9px;
@@ -228,14 +243,66 @@
         background: #fff;
     }
 
-    .nc-story-progress span.running {
-        animation: nc-story-progress 8s linear forwards;
+    /* Progress is driven only by the Moment playback controller.
+       Do not add a CSS animation here: it would keep moving after Pause. */
+
+    /* Multi-moment progress and pause/resume controls. */
+    #momentViewerDialog .nc-story-progress {
+        display: flex;
+        gap: 4px;
+        height: 4px;
+        overflow: visible;
+        background: transparent;
     }
 
-    @keyframes nc-story-progress {
-        to {
-            width: 100%;
-        }
+    .nc-story-progress-segment {
+        flex: 1 1 0;
+        min-width: 0;
+        height: 4px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .38);
+    }
+
+    .nc-story-progress-fill {
+        display: block;
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: #fff;
+    }
+
+    .nc-story-progress-fill.completed { width: 100%; }
+    .nc-story-progress-fill.running { will-change: width; }
+
+    .nc-story-control {
+        position: absolute;
+        top: 10px;
+        right: 55px;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        width: 35px;
+        height: 35px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        color: #fff;
+        background: rgba(0, 0, 0, .28);
+        font-size: 17px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background .2s ease, transform .2s ease;
+    }
+
+    .nc-story-control:hover { background: rgba(0, 0, 0, .5); transform: scale(1.05); }
+    .nc-story-control:focus-visible,
+    #momentViewerDialog .nc-story-close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    #momentViewerCount { margin-top: 3px; opacity: .85; }
+
+    @media (max-width: 520px) {
+        .nc-story-control { top: 9px; right: 51px; }
     }
 
     .nc-story-view-head {
@@ -684,16 +751,6 @@
         border-radius: 5px;
     }
 
-    .nc-profile-handle {
-        color: var(--muted, #81788f);
-        text-decoration: none;
-    }
-
-    .nc-profile-handle:hover {
-        color: var(--plum, #7957b9);
-        text-decoration: underline;
-    }
-
     body[data-nc-theme="dark"] .nc-story-form {
         background: var(--card);
         color: var(--ink);
@@ -761,7 +818,42 @@
     .nc-post-media-preview[hidden] {
         display: none;
     }
+        #ncPostMediaPreviewContent {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 12px;
+        }
 
+        .nc-selected-media-item {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow: hidden;
+            border-radius: 12px;
+        }
+
+        .nc-selected-media-item img,
+        .nc-selected-media-item video {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            border-radius: 10px;
+        }
+
+        .nc-selected-media-name {
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            font-size: 12px;
+        }
+
+        .nc-remove-single-media {
+            border: 0;
+            border-radius: 8px;
+            padding: 7px;
+            cursor: pointer;
+        }
     #ncPostMediaPreviewContent img,
     #ncPostMediaPreviewContent video {
         display: block;
@@ -814,6 +906,17 @@
 
     /** End **/
     /* Keep avatar and author information in one horizontal row */
+    #postFeed {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    }
+
+    #postFeed > .nc-profile-post {
+        margin: 0 !important;
+        width: 100%;
+        box-sizing: border-box;
+    }
     #postFeed .post-header {
         display: flex;
         align-items: flex-start;
@@ -916,218 +1019,6 @@
         #postFeed .nc-post-media img,
         #postFeed .nc-post-media video {
             max-height: 420px;
-        }
-    }
-
-    /** Post Option Menu Feature | Date Added: Nov 15, 2026 **/
-    .nc-post-menu {
-        position: relative;
-        flex: 0 0 auto;
-        margin-left: auto;
-    }
-
-    .nc-post-menu-trigger {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 36px;
-        height: 36px;
-        border: 0;
-        border-radius: 10px;
-        background: transparent;
-        color: var(--ink, #30263e);
-        font-size: 22px;
-        font-weight: 700;
-        cursor: pointer;
-    }
-
-    .nc-post-menu-trigger:hover {
-        background: var(--paper);
-    }
-
-    .nc-post-menu-dropdown {
-        position: absolute;
-        top: calc(100% + 7px);
-        right: 0;
-        z-index: 1000;
-        width: 190px;
-        padding: 6px;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 13px;
-        box-shadow: 0 12px 35px rgba(30, 20, 45, 0.15);
-    }
-
-    .nc-post-menu-dropdown[hidden] {
-        display: none !important;
-    }
-
-    .nc-post-menu-item {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        width: 100%;
-        padding: 11px 12px;
-        border: 0;
-        border-radius: 8px;
-        background: transparent;
-        color: var(--ink);
-        font: inherit;
-        font-size: 13px;
-        font-weight: 600;
-        text-align: left;
-        cursor: pointer;
-    }
-
-    .nc-post-menu-item:hover {
-        background: var(--paper);
-    }
-
-    .nc-post-menu-icon {
-        width: 19px;
-        text-align: center;
-        font-size: 17px;
-    }
-
-    .nc-post-menu-divider {
-        height: 1px;
-        margin: 5px 7px;
-        background: var(--line);
-    }
-
-    .nc-post-delete-item {
-        color: #dc3545;
-    }
-
-    .nc-post-delete-item:hover {
-        background: rgba(220, 53, 69, 0.08);
-        color: #c82333;
-    }
-
-    .nc-delete-post-form {
-        margin: 0;
-        padding: 0;
-    }
-
-    /* =====================================================
-   EDIT POST DIALOG
-   ===================================================== */
-    .nc-edit-post-dialog {
-        width: min(520px, calc(100% - 30px));
-        max-width: 520px;
-        padding: 0;
-        border: 1px solid var(--line);
-        border-radius: 18px;
-        background: var(--card);
-        color: var(--ink);
-        box-shadow: 0 25px 80px rgba(20, 10, 40, 0.25);
-    }
-
-    .nc-edit-post-dialog::backdrop {
-        background: rgba(20, 15, 30, 0.58);
-        backdrop-filter: blur(3px);
-    }
-
-    .nc-edit-post-dialog form {
-        margin: 0;
-    }
-
-    .nc-edit-post-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 21px 23px;
-        border-bottom: 1px solid var(--line);
-    }
-
-    .nc-edit-post-header h2 {
-        margin: 5px 0 0;
-        font-size: 21px;
-        color: var(--ink);
-    }
-
-    .nc-edit-post-close {
-        width: 35px;
-        height: 35px;
-        border: 0;
-        border-radius: 9px;
-        background: var(--paper);
-        color: var(--ink);
-        font-size: 24px;
-        cursor: pointer;
-    }
-
-    .nc-edit-post-body {
-        display: flex;
-        flex-direction: column;
-        padding: 22px 23px;
-    }
-
-    .nc-edit-post-body label {
-        margin: 0 0 8px;
-        color: var(--ink);
-        font-size: 13px;
-        font-weight: 700;
-    }
-
-    .nc-edit-post-body textarea,
-    .nc-edit-post-body select {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 12px 13px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        outline: none;
-        background: var(--card);
-        color: var(--ink);
-        font: inherit;
-        font-size: 14px;
-    }
-
-    .nc-edit-post-body textarea {
-        min-height: 130px;
-        resize: vertical;
-        line-height: 1.6;
-    }
-
-    .nc-edit-post-body textarea:focus,
-    .nc-edit-post-body select:focus {
-        border-color: var(--plum);
-        box-shadow: 0 0 0 3px rgba(110, 75, 209, 0.10);
-    }
-
-    .nc-edit-post-counter {
-        margin: 7px 0 18px;
-        color: var(--muted);
-        font-size: 11px;
-        text-align: right;
-    }
-
-    .nc-edit-post-note {
-        margin: 12px 0 0;
-        color: var(--muted);
-        font-size: 12px;
-        line-height: 1.5;
-    }
-
-    .nc-edit-post-footer {
-        display: flex;
-        justify-content: flex-end;
-        gap: 10px;
-        padding: 16px 23px;
-        border-top: 1px solid var(--line);
-    }
-
-    @media (max-width: 520px) {
-        .nc-post-menu-dropdown {
-            width: 175px;
-        }
-
-        .nc-edit-post-header,
-        .nc-edit-post-body,
-        .nc-edit-post-footer {
-            padding-left: 17px;
-            padding-right: 17px;
         }
     }
 
@@ -1424,169 +1315,69 @@
         }
     }
 
-    /** End **/
-
-/* Save Post loading animation */
-.nc-save-post {
-    transition:
-        background-color 0.2s ease,
-        color 0.2s ease,
-        opacity 0.2s ease,
-        transform 0.2s ease;
-}
-
-.nc-save-post.is-saving {
-    opacity: 0.65;
-    transform: scale(0.97);
-    cursor: wait;
-    pointer-events: none;
-}
-
-.nc-save-post.is-saving .nc-save-icon {
-    display: inline-block;
-    animation: ncSaveSpin 1s linear infinite;
-}
-
-@keyframes ncSaveSpin {
-    from {
-        transform: rotate(0deg);
-    }
-
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-.nc-save-post:disabled {
-    cursor: wait;
-}
-/* ===== Custom confirmation dialog ===== */
-.nc-confirm-dialog {
-    width: min(410px, calc(100vw - 28px));
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    background: var(--card);
-    color: var(--ink);
-    box-shadow: 0 30px 90px rgba(20, 10, 40, .35);
-    overflow: hidden;
-}
-
-.nc-confirm-dialog[open] {
-    animation: ncConfirmIn .22s cubic-bezier(.2, .9, .3, 1.2);
-}
-
-.nc-confirm-dialog::backdrop {
-    background: rgba(20, 15, 30, .62);
-    backdrop-filter: blur(4px);
-}
-
-@keyframes ncConfirmIn {
-    from { opacity: 0; transform: translateY(14px) scale(.94); }
-    to   { opacity: 1; transform: none; }
-}
-
-.nc-confirm-body {
-    padding: 30px 26px 8px;
-    text-align: center;
-}
-
-.nc-confirm-icon {
-    display: grid;
-    place-items: center;
-    width: 66px;
-    height: 66px;
-    margin: 0 auto 16px;
-    border-radius: 50%;
-    background: rgba(220, 53, 69, .10);
-    box-shadow: 0 0 0 9px rgba(220, 53, 69, .05);
-    font-size: 28px;
-}
-
-.nc-confirm-eyebrow {
-    display: block;
-    margin-bottom: 6px;
-    color: #dc3545;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: .09em;
-}
-
-.nc-confirm-title {
-    margin: 0 0 8px;
-    font-size: 21px;
-}
-
-.nc-confirm-message {
-    margin: 0;
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.nc-confirm-preview {
-    margin: 16px 0 0;
-    padding: 11px 14px;
-    border-left: 3px solid #dc3545;
-    border-radius: 6px 12px 12px 6px;
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 12px;
-    font-style: italic;
-    text-align: left;
-    overflow-wrap: anywhere;
-}
-
-.nc-confirm-preview[hidden] {
-    display: none;
-}
-
-.nc-confirm-actions {
-    display: flex;
-    gap: 10px;
-    padding: 20px 26px 26px;
-}
-
-.nc-confirm-actions button {
-    flex: 1;
-    padding: 12px 14px;
+/* Scrollable media area inside each post */
+.nc-post-media-scroll {
+    max-height: 520px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #9b8bb5 transparent;
     border-radius: 12px;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: transform .15s ease, background .15s ease;
 }
 
-.nc-confirm-actions button:active {
-    transform: scale(.97);
+.nc-post-media-scroll::-webkit-scrollbar {
+    width: 7px;
 }
 
-.nc-confirm-cancel {
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--ink);
+.nc-post-media-scroll::-webkit-scrollbar-track {
+    background: transparent;
 }
 
-.nc-confirm-cancel:hover {
-    background: var(--lilac, var(--paper));
+.nc-post-media-scroll::-webkit-scrollbar-thumb {
+    background: #9b8bb5;
+    border-radius: 10px;
 }
 
-.nc-confirm-ok {
-    border: 0;
-    background: linear-gradient(135deg, #e5484d, #c82333);
-    color: #fff;
-    box-shadow: 0 6px 16px rgba(200, 35, 51, .28);
+.nc-post-media-gallery {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
-.nc-confirm-ok:hover {
-    background: linear-gradient(135deg, #ee5a5f, #b81d2c);
+.nc-post-media-gallery .nc-gallery-item {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 8px;
 }
 
-.nc-confirm-actions button:focus-visible {
-    outline: 3px solid #a993df;
-    outline-offset: 2px;
+.nc-post-media-gallery .nc-gallery-item img {
+    display: block;
+    width: 100%;
+    max-height: 420px;
+    object-fit: contain;
 }
+
+.nc-post-media-gallery .nc-gallery-item video {
+    display: block;
+    width: 100%;
+    max-height: 420px;
+    background: #000;
+    object-fit: contain;
+}
+
+@media (max-width: 520px) {
+    .nc-post-media-scroll {
+        max-height: 420px;
+    }
+
+    .nc-post-media-gallery .nc-gallery-item img,
+    .nc-post-media-gallery .nc-gallery-item video {
+        max-height: 320px;
+    }
+}
+
 </style> {% endblock %} {% block content %} <section class="card page-banner">
     <span class="eyebrow">Your corner of the internet</span>
     <h1>Good to see you, <span>{{ display_name }}</span>. </h1>
@@ -1605,17 +1396,93 @@
         </div>
         <button class="btn btn-secondary" type="button" id="addMomentBtn">＋ Add moment</button>
     </div>
-    <div class="nc-story-strip" aria-label="Active moments">
-        <button class="nc-story-tile nc-story-add" type="button" id="addMomentTile" aria-label="Add your moment">
-            <span class="nc-story-art">✦</span>
-            <span class="nc-story-plus">＋</span>
-            <span class="nc-story-caption">Your day <span class="nc-story-label">Add a moment</span>
-            </span>
-        </button> {% for moment in moments %} <button class="nc-story-tile nc-story-theme-{{ moment.background_theme or 'plum' }}" type="button" data-story-open data-story-author="{{ moment.display_name or moment.username }}" data-story-username="@{{ moment.username }}" data-story-content="{{ moment.content or '' }}" data-story-image="{{ url_for('static', filename=moment.image_path) if moment.image_path else '' }}" data-story-emoji="{{ moment.emoji or '✦' }}" data-story-theme="{{ moment.background_theme or 'plum' }}" data-story-time="{{ moment.created_at| user_datetime }}" aria-label="View moment by {{ moment.display_name or moment.username }}"> {% if moment.image_path %} <img class="nc-story-thumb" src="{{ url_for('static', filename=moment.image_path) }}" alt="" loading="lazy">{% endif %} <span class="nc-story-avatar">{{ (moment.display_name or moment.username)[:2]|upper }}</span> {% if not moment.image_path %} <span class="nc-story-art">{{ moment.emoji or '✦' }}</span>{% endif %} <span class="nc-story-caption">{{ moment.content or 'A little moment' }}
-                <span class="nc-story-expiry">Expires in 24 hours</span>
-            </span>
-        </button> {% else %} <div class="muted" style="align-self:center;font-size:12px;padding:0 8px">No active moments yet. Add the first one!</div> {% endfor %}
-    </div>
+    
+<div class="nc-story-strip" aria-label="Active moments">
+
+    <!-- Add Moment tile: must remain a separate button -->
+    <button
+        class="nc-story-tile nc-story-add"
+        type="button"
+        id="addMomentTile"
+        aria-label="Add your moment">
+
+        <span class="nc-story-art">✦</span>
+        <span class="nc-story-plus">＋</span>
+
+        <span class="nc-story-caption">
+            Your day
+            <span class="nc-story-label">Add a moment</span>
+        </span>
+    </button>
+
+   <!-- One story card per member -->
+    {% for group in moment_groups %}
+
+        {% if group.moments %}
+
+            {# Latest moment in this member's group #}
+            {% set latest = group.moments[-1] %}
+
+            {# Build story data using namespace so loop assignments persist #}
+            {% set story_data = namespace(items=[]) %}
+
+            {% for moment in group.moments %}
+                {% set story_data.items = story_data.items + [{
+                    "content": moment.content or "",
+                    "image": url_for('static', filename=moment.image_path) if moment.image_path else "",
+                    "emoji": moment.emoji or "✦",
+                    "theme": moment.background_theme or "plum",
+                    "time": moment.created_at|user_datetime
+                }] %}
+            {% endfor %}
+
+            <button
+                class="nc-story-tile nc-story-theme-{{ latest.background_theme or 'plum' }}"
+                type="button"
+                data-story-open
+                data-story-author="{{ group.display_name }}"
+                data-story-username="@{{ group.username }}"
+                data-story-items="{{ story_data.items|tojson|forceescape }}"
+                aria-label="View {{ group.display_name }}'s {{ group.moments|length }} moments">
+
+                {% if latest.image_path %}
+                    <img
+                        class="nc-story-thumb"
+                        src="{{ url_for('static', filename=latest.image_path) }}"
+                        alt=""
+                        loading="lazy">
+                {% endif %}
+
+                <span class="nc-story-avatar">
+                    {{ group.display_name[:2]|upper }}
+                </span>
+
+                {% if not latest.image_path %}
+                    <span class="nc-story-art">
+                        {{ latest.emoji or '✦' }}
+                    </span>
+                {% endif %}
+
+                <span class="nc-story-caption">
+                    {{ group.display_name }}
+
+                    <span class="nc-story-expiry">
+                        {{ group.moments|length }}
+                        active moment{% if group.moments|length != 1 %}s{% endif %}
+                    </span>
+                </span>
+            </button>
+
+        {% endif %}
+
+    {% else %}
+        <div class="muted" style="align-self:center;font-size:12px;padding:0 8px">
+            No active moments yet. Add the first one!
+        </div>
+    {% endfor %}
+
+</div>
+
 </section>
 <!-- Story creation dialog -->
 <dialog id="momentCreateDialog" class="nc-story-dialog" aria-labelledby="createMomentTitle">
@@ -1653,9 +1520,7 @@
 <!-- Story viewer dialog -->
 <dialog id="momentViewerDialog" class="nc-story-dialog" aria-label="Moment viewer">
     <div class="nc-story-view theme-plum" id="momentViewerSurface">
-        <div class="nc-story-progress">
-            <span id="momentViewerProgress"></span>
-        </div>
+        <div class="nc-story-progress" id="momentViewerProgressTrack" aria-label="Moment progress"></div>
         <div class="nc-story-view-head">
             <span class="nc-story-avatar" id="momentViewerAvatar">NC</span>
             <div class="nc-story-owner">
@@ -1663,7 +1528,9 @@
                 <small>
                     <span id="momentViewerUsername"></span> · <span id="momentViewerTime"></span>
                 </small>
+                <small id="momentViewerCount" aria-live="polite">Moment 1 of 1</small>
             </div>
+            <button type="button" class="nc-story-control" id="pauseMomentViewer" aria-label="Pause moments" aria-pressed="false" title="Pause moments"><span id="momentPauseIcon" aria-hidden="true">Ⅱ</span></button>
             <button type="button" class="nc-story-close" id="closeMomentViewer" aria-label="Close moment viewer">×</button>
         </div>
         <div class="nc-story-view-media">
@@ -1692,7 +1559,7 @@
                 <label for="postMedia" class="nc-post-media-button">
                     <span>📎</span> Add photo/video </label>
                 <span class="nc-post-media-limit"> One file · Maximum 50 MB </span>
-                <input type="file" id="postMedia" name="post_media" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm,image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" hidden>
+                <input type="file" id="postMedia" name="post_media" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.webm,image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>
             </div>
             <div id="ncPostMediaPreview" class="nc-post-media-preview" hidden>
                 <div id="ncPostMediaPreviewContent"></div>
@@ -1725,173 +1592,26 @@
         <button type="button" class="pill" data-filter-target="question">Questions</button>
     </div>
 </div>
-<div id="postFeed" class="column"> {% for post in posts %} <article class="card post" data-filter-card="{{ post.post_type or 'update' }}" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}" data-feed-kind="{{ post.feed_kind or 'post' }}"> {% if post.feed_kind == 'share' %} <div class="nc-share-banner"> ↗ <span>
-                <strong>
-                    <a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.username) }}">
-                        {{ post.display_name or post.username }}
-                    </a>
-                </strong> passed this post on </span>
-        </div> {% endif %}
-        <!-- POST HEADER: AVATAR + AUTHOR INFORMATION -->
-        <div class="post-header">
-            <a class="nc-profile-link nc-feed-avatar-link" href="{{ url_for('nc_profile_details', username=post.username) }}" aria-label="View {{ post.display_name or post.username }}'s profile" title="View profile">
-                <span class="avatar avatar-plum">
-                    {{ (post.display_name or post.username)[0]|upper }}
-                </span>
-            </a>
-            <div class="post-person">
-                <div class="post-author-line">
-                    <a class="post-author nc-profile-link" href="{{ url_for('nc_profile_details', username=post.username) }}">
-                        {{ post.display_name or post.username }}
-                    </a> {% if post.feed_kind == 'share' %} <span class="post-context">shared a post</span>
-                    <span class="pill">REPOST</span> {% elif post.post_type == 'project' %} <span class="post-context">shared a project</span>
-                    <span class="pill">PROJECT DROP</span> {% elif post.post_type == 'question' %} <span class="post-context">asked the community</span>
-                    <span class="pill">OPEN QUESTION</span> {% else %} <span class="post-context">shared an update</span> {% endif %}
-                    </div>
-                    <div class="post-time">
-                    <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.username) }}"> @{{ post.username }}
-                    </a> · {{ post.created_at|user_datetime }} {% if post.edited_at %} <span class="post-edited-label">· Edited</span> {% endif %}
-                </div>
-            </div> {% if post.feed_kind != 'share' and post.original_user_id == current_user_id %} <div class="nc-post-menu">
-                <button type="button" class="icon-button nc-post-menu-trigger" aria-label="Post options" aria-haspopup="true" aria-expanded="false" title="Post options">
-                    <span aria-hidden="true">···</span>
-                </button>
-                <div class="nc-post-menu-dropdown" hidden>
-                    <button type="button" class="nc-post-menu-item nc-edit-post-trigger" data-post-id="{{ post.post_id }}" data-content="{{ post.content|default('', true)|e }}" data-post-type="{{ post.post_type }}" data-edit-url="{{ url_for('nc_edit_post', post_id=post.post_id) }}">
-                        <span class="nc-post-menu-icon">✎</span>
-                        <span>Edit post</span>
-                    </button>
-                    <div class="nc-post-menu-divider"></div>
-                    <form method="POST" action="{{ url_for('nc_delete_post', post_id=post.post_id) }}" class="nc-delete-post-form">
-                        <button type="submit" class="nc-post-menu-item nc-post-delete-item">
-                            <span class="nc-post-menu-icon">⌫</span>
-                            <span>Delete post</span>
-                        </button>
-                    </form>
-                </div>
-            </div> {% endif %}
-        </div>
-        <!-- ORIGINAL POST FOR SHARES --> {% if post.feed_kind == 'share' %} <div class="nc-original-post">
-            <div class="nc-original-author-line">
-                <strong>
-                    <a class="nc-profile-link" href="{{ url_for('nc_profile_details', username=post.original_username) }}">
-                        {{ post.original_display_name or post.original_username }}
-                    </a>
-                </strong>
-                <small>
-                    <a class="nc-profile-handle" href="{{ url_for('nc_profile_details', username=post.original_username) }}"> @{{ post.original_username }}
-                    </a> · original post </small>
-            </div>
-            <div class="post-copy">{{ post.content }}</div> {% if post.media_path and post.media_type %} <div class="nc-post-media"> {% if post.media_type == 'image' %} <a href="{{ url_for('static', filename=post.media_path) }}" target="_blank" rel="noopener noreferrer">
-                    <img src="{{ url_for('static', filename=post.media_path) }}" alt="Original post image" loading="lazy">
-                </a> {% elif post.media_type == 'video' %} <video controls playsinline preload="metadata">
-                    <source src="{{ url_for('static', filename=post.media_path) }}"> Your browser does not support video playback.
-                </video> {% endif %} </div> {% endif %}
-        </div> {% else %}
-        <!-- REGULAR POST CAPTION --> {% if post.content %} <div class="post-copy">{{ post.content }}</div> {% endif %}
-        <!-- REGULAR POST MEDIA --> {% if post.media_path and post.media_type %} <div class="nc-post-media"> {% if post.media_type == 'image' %} <a href="{{ url_for('static', filename=post.media_path) }}" target="_blank" rel="noopener noreferrer">
-                <img src="{{ url_for('static', filename=post.media_path) }}" alt="Post image" loading="lazy">
-            </a> {% elif post.media_type == 'video' %} <video controls playsinline preload="metadata">
-                <source src="{{ url_for('static', filename=post.media_path) }}"> Your browser does not support video playback.
-            </video> {% endif %} </div> {% endif %} {% endif %}
-        <!-- POST TAG -->
-        <div class="tag-row">
-            <span class="tag">{{ post.post_type|title }}</span>
-        </div>
-        <!-- POST STATS -->
-        <div class="post-stats">
-            <span>↗ <b>{{ post.share_count or 0 }}</b> shares </span>
-        </div>
-        <!-- POST ACTIONS -->
-        <div class="post-actions">
-            <button type="button" class="action js-toast" data-toast="Kudos functionality is not connected yet."> ♡ <span>Kudos</span>
-            </button>
-            <button type="button" class="action nc-open-comments" data-post-id="{{ post.post_id if post.post_id is defined else post.id }}" aria-label="View or add comments"> ▤ <span>Leave a note</span>
-                <b class="nc-comment-count">{{ post.comment_count or 0 }}</b>
-            </button>
-            </button>
-            </button> {% if post.feed_kind == 'share' and post.actor_user_id == current_user_id %} <button type="button" class="action" disabled> ✓ <span>You passed this on</span>
-            </button> {% elif post.original_user_id == current_user_id %} <button type="button" class="action" disabled> ✓ <span>Your post</span>
-            </button> {% elif post.shared_by_me %} <button type="button" class="action" disabled> ✓ <span>Already passed on</span>
-            </button> {% else %} <form class="nc-post-action-form" method="post" action="{{ url_for('nc_share_post', post_id=post.post_id if post.post_id is defined else post.id) }}">
-                <button type="submit" class="action"> ↗ <span>Pass it on</span>
-                </button>
-            </form> {% endif %} 
-                        <button
-                type="button"
-                class="action nc-save-post"
-                data-post-id="{{ post.post_id if post.post_id is defined else post.id }}"
-                data-saved="{{ 'true' if post.saved_by_me else 'false' }}"
-            >
-                <span class="nc-save-icon">
-                    {{ '⚑' if post.saved_by_me else '♧' }}
-                </span>
-                <span class="nc-save-label">
-                    {{ 'Saved' if post.saved_by_me else 'Save' }}
-                </span>
-            </button>
-        </div>
-    </article> {% else %} <section class="card pad nc-feed-empty" id="emptyFeed" aria-live="polite">
-        <div class="nc-feed-empty-icon" aria-hidden="true">✦</div>
-        <span class="eyebrow">A FRESH LITTLE CORNER</span>
-        <h2>No posts yet</h2>
-        <p> Your community feed is quiet for now. Share an update, show off a project, or ask a question to get the conversation started. </p>
-        <button type="button" class="btn btn-primary" id="emptyFeedCreatePost"> Write the first post ↗ </button>
-    </section> {% endfor %}
-    <!--Dialog Feature Date Added: Nov 15, 2026 -->
-    <dialog id="ncEditPostDialog" class="nc-edit-post-dialog">
-        <form id="ncEditPostForm" method="POST" action="">
-            <input type="hidden" name="source" value="home">
-            <div class="nc-edit-post-header">
-                <div>
-                    <span class="eyebrow">YOUR COMMUNITY POST</span>
-                    <h2>Edit post</h2>
-                </div>
-                <button type="button" class="nc-edit-post-close" id="ncCloseEditPost" aria-label="Close edit dialog"> × </button>
-            </div>
-            <div class="nc-edit-post-body">
-                <label for="ncEditPostContent">Caption</label>
-                <textarea id="ncEditPostContent" name="content" maxlength="1600" rows="6" placeholder="What would you like to share?"></textarea>
-                <div class="nc-edit-post-counter">
-                    <span id="ncEditPostCharCount">0</span>/1600
-                </div>
-                <label for="ncEditPostType">Post category</label>
-                <select id="ncEditPostType" name="post_type">
-                    <option value="update">Update</option>
-                    <option value="project">Project</option>
-                    <option value="question">Question</option>
-                </select>
-                <p class="nc-edit-post-note"> Your existing photo or video attachment will remain unchanged. </p>
-            </div>
-            <div class="nc-edit-post-footer">
-                <button type="button" class="btn btn-secondary" id="ncCancelEditPost"> Cancel </button>
-                <button type="submit" class="btn btn-primary"> Save changes </button>
-            </div>
-        </form>
-    </dialog>
-    <!-- Nodigo Circles Comments Dialog -->
-    <!-- Custom confirmation dialog -->
-    <dialog id="ncConfirmDialog" class="nc-confirm-dialog" aria-labelledby="ncConfirmTitle" aria-describedby="ncConfirmMessage">
-        <div class="nc-confirm-body">
-            <div class="nc-confirm-icon" id="ncConfirmIcon" aria-hidden="true">🗑️</div>
-            <span class="nc-confirm-eyebrow" id="ncConfirmEyebrow">HEADS UP</span>
-            <h2 class="nc-confirm-title" id="ncConfirmTitle">Are you sure?</h2>
-            <p class="nc-confirm-message" id="ncConfirmMessage"></p>
-            <blockquote class="nc-confirm-preview" id="ncConfirmPreview" hidden></blockquote>
-        </div>
-        <div class="nc-confirm-actions">
-            <button type="button" class="nc-confirm-cancel" id="ncConfirmCancel">Keep it</button>
-            <button type="button" class="nc-confirm-ok" id="ncConfirmOk">Delete</button>
-        </div>
-    </dialog>
-    <section class="card pad nc-feed-empty" id="filteredFeedEmpty" hidden aria-live="polite">
+<div id="postFeed" class="column"> 
+        {% for post in posts %}
+
+            {% set can_manage_post = (
+                post.original_user_id == current_user_id
+            ) %}
+
+            {% include 'nc/post_card.html' %}
+
+        {% endfor %}
+</div>
+<section class="card pad nc-feed-empty" id="filteredFeedEmpty" hidden aria-live="polite">
         <div class="nc-feed-empty-icon" aria-hidden="true">⌕</div>
         <span class="eyebrow">NOTHING IN THIS FILTER</span>
         <h2 id="filteredFeedEmptyTitle"> No posts in this category yet </h2>
         <p id="filteredFeedEmptyMessage"> Try another category, or be the first to post here. </p>
         <button type="button" class="btn btn-secondary" data-reset-filter> View all posts </button>
     </section>
-</div> {% endblock %} {% block scripts %} <script>
+</div> {% endblock %} {% block scripts %}
+<script>
     (() => {
         // Actual post-type selection: updates submitted to Flask in hidden post_type field.
         const composer = document.getElementById('nodigo_circlesComposer');
@@ -1958,63 +1678,12 @@
                 window.nodigo_circlesToast?.('Choose a photo smaller than 5 MB.');
             }
         });
-        // Story viewer with previous/next controls and an 8-second progress timer.
-        const cards = [...document.querySelectorAll('[data-story-open]')];
-        const viewer = document.getElementById('momentViewerDialog');
-        const surface = document.getElementById('momentViewerSurface');
-        const progress = document.getElementById('momentViewerProgress');
-        const image = document.getElementById('momentViewerImage');
-        let activeIndex = -1;
-        let storyTimer = null;
+        
+        // Moment viewer is initialized in its own script below so unrelated
+        // home-feed JavaScript errors cannot prevent story-card clicks.
 
-        function stopTimer() {
-            if (storyTimer) clearTimeout(storyTimer);
-            storyTimer = null;
-        }
-
-        function closeViewer() {
-            stopTimer();
-            viewer?.close();
-        }
-
-        function showStory(index) {
-            if (!cards.length) return closeViewer();
-            if (index < 0) index = cards.length - 1;
-            if (index >= cards.length) return closeViewer();
-            activeIndex = index;
-            const card = cards[index];
-            const d = card.dataset;
-            stopTimer();
-            surface.className = `nc-story-view theme-${['plum','mint','coral','blue','gold'].includes(d.storyTheme) ? d.storyTheme : 'plum'}`;
-            document.getElementById('momentViewerAuthor').textContent = d.storyAuthor || 'Nodigo member';
-            document.getElementById('momentViewerUsername').textContent = d.storyUsername || '';
-            document.getElementById('momentViewerTime').textContent = d.storyTime || '';
-            document.getElementById('momentViewerAvatar').textContent = (d.storyAuthor || 'NC').split(/\s+/).slice(0, 2).map(s => s[0] || '').join('').toUpperCase();
-            document.getElementById('momentViewerContent').textContent = d.storyContent || '';
-            document.getElementById('momentViewerEmoji').textContent = d.storyEmoji || '✦';
-            if (d.storyImage) {
-                image.src = d.storyImage;
-                image.style.display = 'block';
-            } else {
-                image.removeAttribute('src');
-                image.style.display = 'none';
-            }
-            progress.classList.remove('running');
-            void progress.offsetWidth;
-            progress.classList.add('running');
-            if (!viewer.open) viewer.showModal();
-            storyTimer = setTimeout(() => showStory(activeIndex + 1), 8000);
-        }
-        cards.forEach((card, index) => card.addEventListener('click', () => showStory(index)));
-        document.getElementById('previousMomentBtn')?.addEventListener('click', () => showStory(activeIndex - 1));
-        document.getElementById('nextMomentBtn')?.addEventListener('click', () => showStory(activeIndex + 1));
-        document.getElementById('closeMomentViewer')?.addEventListener('click', closeViewer);
-        viewer?.addEventListener('click', event => {
-            if (event.target === viewer) closeViewer();
-        });
-        viewer?.addEventListener('close', stopTimer);
-        //Media Composer feature | Date Added: Nov 15, 2026
-        (function() {
+        // Media Composer feature | Multiple Photos and Single Video
+        (function () {
             const composer = document.getElementById("nodigo_circlesComposer");
             const postText = document.getElementById("postContent");
             const mediaInput = document.getElementById("postMedia");
@@ -2022,244 +1691,225 @@
             const previewContent = document.getElementById("ncPostMediaPreviewContent");
             const removeButton = document.getElementById("ncRemovePostMedia");
             const message = document.getElementById("ncPostMediaMessage");
+
             if (!composer || !postText || !mediaInput || !preview || !previewContent || !removeButton) {
                 return;
             }
+
             const MAX_MEDIA_SIZE = 50 * 1024 * 1024;
-            let currentObjectUrl = null;
+            const MAX_PHOTOS = 10;
+
+            const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "gif", "webp"];
+            const VIDEO_EXTENSIONS = ["mp4", "mov", "webm"];
+
+            let selectedFiles = [];
+            let objectUrls = [];
+
+            function clearObjectUrls() {
+                objectUrls.forEach(url => URL.revokeObjectURL(url));
+                objectUrls = [];
+            }
 
             function clearPreview() {
-                if (currentObjectUrl) {
-                    URL.revokeObjectURL(currentObjectUrl);
-                    currentObjectUrl = null;
-                }
+                clearObjectUrls();
                 previewContent.replaceChildren();
                 preview.hidden = true;
             }
 
-            function removeSelectedMedia() {
-                mediaInput.value = "";
-                clearPreview();
+            function updateFileInput() {
+                const dataTransfer = new DataTransfer();
+
+                selectedFiles.forEach(file => {
+                    dataTransfer.items.add(file);
+                });
+
+                mediaInput.files = dataTransfer.files;
+            }
+
+            function showMessage(text) {
                 if (message) {
-                    message.textContent = "Media attachment removed.";
+                    message.textContent = text;
                 }
             }
-            mediaInput.addEventListener("change", function() {
+
+            function renderPreview() {
                 clearPreview();
-                const file = mediaInput.files && mediaInput.files[0];
-                if (!file) {
-                    if (message) {
-                        message.textContent = "";
-                    }
+
+                if (!selectedFiles.length) {
                     return;
                 }
-                if (file.size > MAX_MEDIA_SIZE) {
-                    mediaInput.value = "";
-                    if (message) {
-                        message.textContent = "The selected file exceeds the 50 MB limit.";
+
+                selectedFiles.forEach((file, index) => {
+                    const extension = file.name.split(".").pop().toLowerCase();
+                    const isImage = IMAGE_EXTENSIONS.includes(extension);
+                    const objectUrl = URL.createObjectURL(file);
+
+                    objectUrls.push(objectUrl);
+
+                    const item = document.createElement("div");
+                    item.className = "nc-selected-media-item";
+
+                    let mediaElement;
+
+                    if (isImage) {
+                        mediaElement = document.createElement("img");
+                        mediaElement.alt = file.name;
+                    } else {
+                        mediaElement = document.createElement("video");
+                        mediaElement.controls = true;
+                        mediaElement.playsInline = true;
                     }
-                    return;
-                }
-                const extension = file.name.split(".").pop().toLowerCase();
-                const imageExtensions = ["jpg", "jpeg", "png", "gif", "webp"];
-                const videoExtensions = ["mp4", "mov", "webm"];
-                const isImage = imageExtensions.includes(extension);
-                const isVideo = videoExtensions.includes(extension);
-                if (!isImage && !isVideo) {
-                    mediaInput.value = "";
-                    if (message) {
-                        message.textContent = "Please select a supported photo or video.";
-                    }
-                    return;
-                }
-                currentObjectUrl = URL.createObjectURL(file);
-                let mediaElement;
-                if (isImage) {
-                    mediaElement = document.createElement("img");
-                    mediaElement.alt = "Selected post image";
-                } else {
-                    mediaElement = document.createElement("video");
-                    mediaElement.controls = true;
-                    mediaElement.playsInline = true;
-                }
-                mediaElement.src = currentObjectUrl;
-                previewContent.appendChild(mediaElement);
+
+                    mediaElement.src = objectUrl;
+                    item.appendChild(mediaElement);
+
+                    const fileName = document.createElement("span");
+                    fileName.className = "nc-selected-media-name";
+                    fileName.textContent = file.name;
+                    item.appendChild(fileName);
+
+                    const removeOne = document.createElement("button");
+                    removeOne.type = "button";
+                    removeOne.className = "nc-remove-single-media";
+                    removeOne.textContent = "Remove";
+                    removeOne.setAttribute("aria-label", `Remove ${file.name}`);
+
+                    removeOne.addEventListener("click", function () {
+                        selectedFiles.splice(index, 1);
+                        updateFileInput();
+                        renderPreview();
+
+                        showMessage(
+                            selectedFiles.length
+                                ? `${selectedFiles.length} file(s) selected.`
+                                : "Media attachment removed."
+                        );
+                    });
+
+                    item.appendChild(removeOne);
+                    previewContent.appendChild(item);
+                });
+
                 preview.hidden = false;
-                if (message) {
-                    message.textContent = file.name + " · " + (file.size / (1024 * 1024)).toFixed(2) + " MB";
+            }
+
+            function validateFiles(files) {
+                if (!files.length) {
+                    return "Please select at least one photo or video.";
                 }
+
+                const videos = [];
+                const photos = [];
+
+                for (const file of files) {
+                    const extension = file.name.split(".").pop().toLowerCase();
+
+                    const isImage = IMAGE_EXTENSIONS.includes(extension);
+                    const isVideo = VIDEO_EXTENSIONS.includes(extension);
+
+                    if (!isImage && !isVideo) {
+                        return `Unsupported file: ${file.name}`;
+                    }
+
+                    if (file.size > MAX_MEDIA_SIZE) {
+                        return `${file.name} exceeds the 50 MB file-size limit.`;
+                    }
+
+                    if (isVideo) {
+                        videos.push(file);
+                    } else {
+                        photos.push(file);
+                    }
+                }
+
+                if (videos.length && files.length > 1) {
+                    return "You can upload either one video or multiple photos, not both.";
+                }
+
+                if (photos.length > MAX_PHOTOS) {
+                    return `You can upload up to ${MAX_PHOTOS} photos per post.`;
+                }
+
+                return null;
+            }
+
+            mediaInput.addEventListener("change", function () {
+                const files = Array.from(mediaInput.files || []);
+
+                if (!files.length) {
+                    selectedFiles = [];
+                    clearPreview();
+                    showMessage("");
+                    return;
+                }
+
+                const error = validateFiles(files);
+
+                if (error) {
+                    selectedFiles = [];
+                    mediaInput.value = "";
+                    clearPreview();
+                    showMessage(error);
+                    return;
+                }
+
+                selectedFiles = files;
+                renderPreview();
+
+                const totalSize = selectedFiles.reduce(
+                    (total, file) => total + file.size,
+                    0
+                );
+
+                showMessage(
+                    `${selectedFiles.length} file(s) selected · ` +
+                    `${(totalSize / (1024 * 1024)).toFixed(2)} MB total`
+                );
             });
-            removeButton.addEventListener("click", removeSelectedMedia);
-            composer.addEventListener("submit", function(event) {
-                const hasText = postText.value.trim().length > 0;
-                const hasMedia = mediaInput.files && mediaInput.files.length > 0;
-                if (!hasText && !hasMedia) {
+
+            removeButton.addEventListener("click", function () {
+                selectedFiles = [];
+                mediaInput.value = "";
+                clearPreview();
+                showMessage("All media attachments removed.");
+            });
+
+            composer.addEventListener("submit", function (event) {
+                const content = postText.value.trim();
+
+                // Ensure the browser submits the complete selected file collection.
+                updateFileInput();
+
+                if (!content && !selectedFiles.length > 0 ) {
                     event.preventDefault();
+
                     postText.setCustomValidity("Write something or attach a photo/video before posting.");
                     postText.reportValidity();
                     postText.focus();
                     return;
                 }
-                postText.setCustomValidity("");
-            });
-            postText.addEventListener("input", function() {
-                postText.setCustomValidity("");
-            });
-        })();
-        document.addEventListener("click", function(event) {
-            const trigger = event.target.closest(".nc-post-menu-trigger");
-            // Close menus when clicking outside.
-            document.querySelectorAll(".nc-post-menu-dropdown").forEach(menu => {
-                const container = menu.closest(".nc-post-menu");
-                const menuTrigger = container?.querySelector(".nc-post-menu-trigger");
-                if (!container?.contains(event.target)) {
-                    menu.hidden = true;
-                    menuTrigger?.setAttribute("aria-expanded", "false");
+
+                const error = selectedFiles.length
+                    ? validateFiles(selectedFiles)
+                    : null;
+
+                if (error) {
+                    event.preventDefault();
+                    showMessage(error);
+                    return;
                 }
+
+                postText.setCustomValidity("");
+                showMessage("");
             });
-            if (!trigger) return;
-            event.preventDefault();
-            const container = trigger.closest(".nc-post-menu");
-            const dropdown = container?.querySelector(".nc-post-menu-dropdown");
-            if (!dropdown) return;
-            const shouldOpen = dropdown.hidden;
-            // Close all other menus first.
-            document.querySelectorAll(".nc-post-menu-dropdown").forEach(menu => {
-                menu.hidden = true;
-                menu.closest(".nc-post-menu")?.querySelector(".nc-post-menu-trigger")?.setAttribute("aria-expanded", "false");
+
+            postText.addEventListener("input", function () {
+                postText.setCustomValidity("");
             });
-            dropdown.hidden = !shouldOpen;
-            trigger.setAttribute("aria-expanded", String(shouldOpen));
-        });
-        const editDialog = document.getElementById("ncEditPostDialog");
-        const editForm = document.getElementById("ncEditPostForm");
-        const editContent = document.getElementById("ncEditPostContent");
-        const editType = document.getElementById("ncEditPostType");
-        const charCount = document.getElementById("ncEditPostCharCount");
-        const closeButton = document.getElementById("ncCloseEditPost");
-        const cancelButton = document.getElementById("ncCancelEditPost");
 
-        function updateCharacterCount() {
-            if (!editContent || !charCount) return;
-            charCount.textContent = editContent.value.length;
-        }
-        document.addEventListener("click", function(event) {
-            const editButton = event.target.closest(".nc-edit-post-trigger");
-            if (!editButton) return;
-            event.preventDefault();
-            const content = editButton.dataset.content || "";
-            const postType = editButton.dataset.postType || "update";
-            const editUrl = editButton.dataset.editUrl;
-            if (!editDialog || !editForm || !editContent || !editType) {
-                console.error("Nodigo edit post dialog is missing.");
-                return;
-            }
-            if (!editUrl) {
-                console.error("The edit post URL is missing.");
-                return;
-            }
-            // Close the dropdown.
-            const dropdown = editButton.closest(".nc-post-menu-dropdown");
-            const menu = editButton.closest(".nc-post-menu");
-            if (dropdown) dropdown.hidden = true;
-            menu?.querySelector(".nc-post-menu-trigger")?.setAttribute("aria-expanded", "false");
-            // Populate the dialog.
-            editForm.action = editUrl;
-            editContent.value = content;
-            editType.value = postType;
-            updateCharacterCount();
-            if (typeof editDialog.showModal === "function") {
-                editDialog.showModal();
-            } else {
-                console.error("Your browser does not support the edit dialog.");
-            }
-            setTimeout(() => editContent.focus(), 100);
-        });
-        editContent?.addEventListener("input", updateCharacterCount);
+            window.addEventListener("beforeunload", clearObjectUrls);
+        })();
 
-        function closeEditDialog() {
-            if (editDialog?.open) {
-                editDialog.close();
-            }
-        }
-        closeButton?.addEventListener("click", closeEditDialog);
-        cancelButton?.addEventListener("click", closeEditDialog);
-
-        // Reusable promise-based confirmation dialog.
-        window.ncConfirm = function ({
-            eyebrow = "HEADS UP",
-            title = "Are you sure?",
-            message = "",
-            preview = "",
-            confirmText = "Confirm",
-            cancelText = "Cancel",
-            icon = "⚠️"
-        } = {}) {
-            return new Promise(resolve => {
-                const dlg = document.getElementById("ncConfirmDialog");
-                if (!dlg) return resolve(window.confirm(message || title)); // safe fallback
-
-                const okBtn = document.getElementById("ncConfirmOk");
-                const cancelBtn = document.getElementById("ncConfirmCancel");
-                const previewEl = document.getElementById("ncConfirmPreview");
-
-                document.getElementById("ncConfirmIcon").textContent = icon;
-                document.getElementById("ncConfirmEyebrow").textContent = eyebrow;
-                document.getElementById("ncConfirmTitle").textContent = title;
-                document.getElementById("ncConfirmMessage").textContent = message;
-                okBtn.textContent = confirmText;
-                cancelBtn.textContent = cancelText;
-                previewEl.textContent = preview;
-                previewEl.hidden = !preview;
-
-                let result = false;
-
-                const onOk = () => { result = true; dlg.close(); };
-                const onCancel = () => { result = false; dlg.close(); };
-                const onBackdrop = e => { if (e.target === dlg) onCancel(); };
-                const onClose = () => {
-                    okBtn.removeEventListener("click", onOk);
-                    cancelBtn.removeEventListener("click", onCancel);
-                    dlg.removeEventListener("click", onBackdrop);
-                    dlg.removeEventListener("close", onClose);
-                    resolve(result);
-                };
-
-                okBtn.addEventListener("click", onOk);
-                cancelBtn.addEventListener("click", onCancel);
-                dlg.addEventListener("click", onBackdrop);
-                dlg.addEventListener("close", onClose); // also fires on Esc
-
-                dlg.showModal();
-                cancelBtn.focus(); // safest default for a destructive action
-            });
-        };
-
-// Delete post: custom confirmation instead of window.confirm.
-document.addEventListener("submit", async function(event) {
-    const deleteForm = event.target.closest(".nc-delete-post-form");
-    if (!deleteForm) return;
-
-    event.preventDefault();
-
-    const postCard = deleteForm.closest(".post");
-    let snippet = (postCard?.querySelector(".post-copy")?.textContent || "").trim();
-    if (snippet.length > 110) snippet = snippet.slice(0, 107) + "…";
-
-    const confirmed = await window.ncConfirm({
-        icon: "🗑️",
-        eyebrow: "DELETE POST",
-        title: "Delete this post?",
-        message: "This can't be undone. Any shares of this post will be removed too.",
-        preview: snippet ? "“" + snippet + "”" : "",
-        confirmText: "Yes, delete it",
-        cancelText: "Keep it"
-    });
-
-    if (confirmed) {
-        deleteForm.submit(); // native submit() does not re-trigger this listener
-    }
-});
         // Initialize community feed filters.
         (function initCommunityFeedFilters() {
             const filterGroup = document.querySelector("[data-filter-group]");
@@ -2321,6 +1971,267 @@ document.addEventListener("submit", async function(event) {
     })();
 </script>
 <script>
+(() => {
+    "use strict";
+
+    const viewer = document.getElementById("momentViewerDialog");
+    const surface = document.getElementById("momentViewerSurface");
+    const progressTrack = document.getElementById("momentViewerProgressTrack");
+    const image = document.getElementById("momentViewerImage");
+    const author = document.getElementById("momentViewerAuthor");
+    const username = document.getElementById("momentViewerUsername");
+    const time = document.getElementById("momentViewerTime");
+    const avatar = document.getElementById("momentViewerAvatar");
+    const content = document.getElementById("momentViewerContent");
+    const emoji = document.getElementById("momentViewerEmoji");
+    const pauseButton = document.getElementById("pauseMomentViewer");
+    const pauseIcon = document.getElementById("momentPauseIcon");
+    const momentCount = document.getElementById("momentViewerCount");
+
+    if (!viewer || !surface || !progressTrack || !image || !author || !username ||
+        !time || !avatar || !content || !emoji || !pauseButton || !pauseIcon || !momentCount) {
+        console.error("Nodigo Moments viewer: one or more required viewer elements are missing.");
+        return;
+    }
+
+    const STORY_DURATION = 8000;
+    let activeCardIndex = -1;
+    let activeMomentIndex = 0;
+    let animationFrameId = null;
+    let isPaused = false;
+    let elapsedMs = 0;
+    let playbackStartedAt = 0;
+    let activeFill = null;
+    let playbackGeneration = 0;
+
+    const getCards = () => Array.from(document.querySelectorAll("button[data-story-open]"));
+
+    function stopPlaybackFrame() {
+        if (animationFrameId !== null) {
+            window.cancelAnimationFrame(animationFrameId);
+            animationFrameId = null;
+        }
+        playbackStartedAt = 0;
+    }
+
+    function clearPlayback() {
+        playbackGeneration += 1;
+        stopPlaybackFrame();
+        elapsedMs = 0;
+    }
+
+    function updatePauseButton() {
+        pauseIcon.textContent = isPaused ? "▶" : "Ⅱ";
+        pauseButton.setAttribute("aria-label", isPaused ? "Resume moments" : "Pause moments");
+        pauseButton.setAttribute("aria-pressed", String(isPaused));
+        pauseButton.title = isPaused ? "Resume moments" : "Pause moments";
+    }
+
+    function paintProgress() {
+        if (!activeFill) return;
+        const fraction = Math.max(0, Math.min(1, elapsedMs / STORY_DURATION));
+        activeFill.style.width = `${fraction * 100}%`;
+    }
+
+    function playbackFrame(now, generation) {
+        if (generation !== playbackGeneration || isPaused || !viewer.open) return;
+
+        if (!playbackStartedAt) playbackStartedAt = now;
+        elapsedMs += Math.max(0, now - playbackStartedAt);
+        playbackStartedAt = now;
+        paintProgress();
+
+        if (elapsedMs >= STORY_DURATION) {
+            stopPlaybackFrame();
+            elapsedMs = STORY_DURATION;
+            paintProgress();
+            showStory(activeCardIndex, activeMomentIndex + 1);
+            return;
+        }
+
+        animationFrameId = window.requestAnimationFrame(nextNow => playbackFrame(nextNow, generation));
+    }
+
+    function beginPlayback() {
+        stopPlaybackFrame();
+        if (isPaused || !viewer.open) return;
+        const generation = playbackGeneration;
+        playbackStartedAt = 0;
+        animationFrameId = window.requestAnimationFrame(now => playbackFrame(now, generation));
+    }
+
+    function pauseStory() {
+        if (isPaused || !viewer.open) return;
+
+        // Include the interval since the most recent animation frame at click time.
+        if (playbackStartedAt) {
+            elapsedMs += Math.max(0, performance.now() - playbackStartedAt);
+        }
+        elapsedMs = Math.min(STORY_DURATION, elapsedMs);
+        stopPlaybackFrame();
+        isPaused = true;
+        if (activeFill) activeFill.classList.add("paused");
+        paintProgress();
+        updatePauseButton();
+    }
+
+    function resumeStory() {
+        if (!isPaused || !viewer.open) return;
+        isPaused = false;
+        if (activeFill) activeFill.classList.remove("paused");
+        updatePauseButton();
+        beginPlayback();
+    }
+
+    function closeViewer() {
+        clearPlayback();
+        isPaused = false;
+        elapsedMs = 0;
+        activeFill = null;
+        updatePauseButton();
+        if (viewer.open) viewer.close();
+    }
+
+    function readItems(card) {
+        const raw = card.getAttribute("data-story-items") || "[]";
+        try {
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) throw new TypeError("Moment data is not an array.");
+            return parsed;
+        } catch (error) {
+            console.error("Nodigo Moments: invalid data-story-items JSON.", error, raw);
+            return [];
+        }
+    }
+
+    function renderProgress(total) {
+        progressTrack.replaceChildren();
+        activeFill = null;
+        for (let index = 0; index < total; index += 1) {
+            const segment = document.createElement("div");
+            segment.className = "nc-story-progress-segment";
+            const fill = document.createElement("span");
+            fill.className = "nc-story-progress-fill";
+            if (index < activeMomentIndex) {
+                fill.classList.add("completed");
+                fill.style.width = "100%";
+            } else if (index === activeMomentIndex) {
+                fill.classList.add("running");
+                fill.style.width = "0%";
+                fill.style.animation = "none";
+                activeFill = fill;
+            }
+            segment.appendChild(fill);
+            progressTrack.appendChild(segment);
+        }
+        momentCount.textContent = `Moment ${activeMomentIndex + 1} of ${total}`;
+    }
+
+    function showStory(cardIndex, momentIndex = 0) {
+        const cards = getCards();
+        if (!cards.length || cardIndex < 0 || cardIndex >= cards.length) {
+            closeViewer();
+            return;
+        }
+
+        const card = cards[cardIndex];
+        const items = readItems(card);
+        if (!items.length) {
+            console.error("Nodigo Moments: the selected member card has no moment items.", card);
+            closeViewer();
+            return;
+        }
+
+        if (momentIndex >= items.length) {
+            showStory(cardIndex + 1, 0);
+            return;
+        }
+        if (momentIndex < 0) {
+            if (cardIndex > 0) {
+                const previousItems = readItems(cards[cardIndex - 1]);
+                showStory(cardIndex - 1, Math.max(0, previousItems.length - 1));
+            } else {
+                closeViewer();
+            }
+            return;
+        }
+
+        clearPlayback();
+        activeCardIndex = cardIndex;
+        activeMomentIndex = momentIndex;
+        isPaused = false;
+        elapsedMs = 0;
+        updatePauseButton();
+
+        const item = items[momentIndex] || {};
+        const displayName = card.getAttribute("data-story-author") || "Nodigo member";
+        const memberName = card.getAttribute("data-story-username") || "";
+        const allowedThemes = ["plum", "mint", "coral", "blue", "gold"];
+        const theme = allowedThemes.includes(item.theme) ? item.theme : "plum";
+
+        surface.className = `nc-story-view theme-${theme}`;
+        author.textContent = displayName;
+        username.textContent = memberName;
+        time.textContent = item.time || "";
+        avatar.textContent = displayName.split(/\s+/).slice(0, 2)
+            .map(part => part.charAt(0)).join("").toUpperCase() || "NC";
+        content.textContent = item.content || "";
+        emoji.textContent = item.emoji || "✦";
+
+        if (item.image) {
+            image.src = item.image;
+            image.style.display = "block";
+        } else {
+            image.removeAttribute("src");
+            image.style.display = "none";
+        }
+
+        renderProgress(items.length);
+        if (!viewer.open) viewer.showModal();
+        beginPlayback();
+    }
+
+    document.addEventListener("click", event => {
+        const card = event.target instanceof Element
+            ? event.target.closest("button[data-story-open]")
+            : null;
+        if (!card) return;
+        const cards = getCards();
+        const index = cards.indexOf(card);
+        if (index < 0) return;
+        event.preventDefault();
+        showStory(index, 0);
+    });
+
+    pauseButton.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (isPaused) resumeStory();
+        else pauseStory();
+    });
+    document.getElementById("previousMomentBtn")?.addEventListener("click", () => {
+        if (activeCardIndex >= 0) showStory(activeCardIndex, activeMomentIndex - 1);
+    });
+    document.getElementById("nextMomentBtn")?.addEventListener("click", () => {
+        if (activeCardIndex >= 0) showStory(activeCardIndex, activeMomentIndex + 1);
+    });
+    document.getElementById("closeMomentViewer")?.addEventListener("click", closeViewer);
+    viewer.addEventListener("click", event => {
+        if (event.target === viewer) closeViewer();
+    });
+    viewer.addEventListener("close", () => {
+        clearPlayback();
+        isPaused = false;
+        elapsedMs = 0;
+        activeFill = null;
+        updatePauseButton();
+    });
+
+    updatePauseButton();
+    console.info("Nodigo Moments viewer ready. Story cards:", getCards().length);
+})();
+</script>
+<script>
     (() => {
         const POLL_INTERVAL = 5000;
         let polling = false;
@@ -2365,91 +2276,5 @@ document.addEventListener("submit", async function(event) {
         });
     })();
 </script>
-<script>
-document.addEventListener("click", async (event) => {
-    if (!(event.target instanceof Element)) return;
 
-    const button = event.target.closest(".nc-save-post");
-    if (!button || button.disabled) return;
-
-    event.preventDefault();
-
-    const postId = button.dataset.postId;
-    if (!postId) return;
-
-    const isSaved = button.dataset.saved === "true";
-    const label = button.querySelector(".nc-save-label");
-    const icon = button.querySelector(".nc-save-icon");
-    const pageSource = "home";
-    const originalLabel = label?.textContent.trim() || "Save";
-
-    button.disabled = true;
-    button.classList.add("is-saving");
-
-    if (label) {
-        label.textContent = isSaved ? "Removing..." : "Saving...";
-    }
-    if (icon) {
-            icon.textContent = "⏳";
-        }
-    try {
-        const response = await fetch(
-            `/nc/posts/${encodeURIComponent(postId)}/save`,
-            {
-                method: isSaved ? "DELETE" : "POST",
-                credentials: "same-origin",
-                headers: {
-                    "Accept": "application/json",
-                    "X-NC-Page": pageSource
-                }
-            }
-        );
-
-        const result = await response.json().catch(() => ({}));
-
-        if (!response.ok || !result.success) {
-            throw new Error(
-                result.message || "Unable to update saved post."
-            );
-        }
-
-        const saved = result.saved === true;
-
-        button.dataset.saved = String(saved);
-
-        if (label) {
-            label.textContent = saved ? "Saved" : "Save";
-        }
-
-        if (icon) {
-            icon.textContent = saved ? "⚑" : "♧";
-        }
-
-        if (typeof window.nodigo_circlesToast === "function") {
-            window.nodigo_circlesToast(
-                saved
-                    ? "Post added to your saved items."
-                    : "Post removed from your saved items."
-            );
-        }
-
-    } catch (error) {
-        console.error("Save post error:", error);
-
-        if (label) {
-            label.textContent = originalLabel;
-        }
-
-        if (typeof window.nodigo_circlesToast === "function") {
-            window.nodigo_circlesToast(error.message);
-        } else {
-            alert(error.message);
-        }
-
-    } finally {
-        button.disabled = false;
-        button.classList.remove("is-saving");
-    }
-});
-</script>
 {% endblock %}

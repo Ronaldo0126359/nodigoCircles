@@ -3,8 +3,7 @@ import os
 import psycopg2
 import psycopg2.extras
 import sys
-
-# import netifaces
+import shutil
 import re
 import uuid
 from flask import jsonify
@@ -40,6 +39,12 @@ NC_POST_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 NC_POST_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm"}
 
 NC_POST_MEDIA_EXTENSIONS = NC_POST_IMAGE_EXTENSIONS | NC_POST_VIDEO_EXTENSIONS
+
+# Multi-photo / music posts
+NC_POST_AUDIO_EXTENSIONS = {".mp3", ".m4a", ".ogg", ".wav"}
+NC_POST_MAX_PHOTOS = 10  # photos per post
+NC_POST_IMAGE_MAX_BYTES = 15 * 1024 * 1024  # 15 MB per photo
+NC_POST_AUDIO_MAX_BYTES = 15 * 1024 * 1024  # 15 MB per song
 
 # Date Added: Nov 16, 2026
 NC_POST_COMMENT_MAX_LENGTH = 1000
@@ -80,6 +85,9 @@ DB_NAME = os.getenv("DB_NAME")
 DB_USER = os.getenv("DB_USER")
 DB_PASS = os.getenv("DB_PASS")
 DATABASE_URL = os.getenv("DATABASE_URL")
+
+#feature additional for posting multi-media/photo/video/photo with music to support app.py
+
 
 # Database connection and queries
 
@@ -161,7 +169,6 @@ app.add_template_filter(user_datetime, "user_datetime")
 
 
 # Load user's save timezone per request (Date Added: Nov 12, 2026)
-@app.before_request
 @app.before_request
 def load_nc_user_timezone():
     g.nc_user_timezone = "Asia/Manila"
@@ -1191,8 +1198,9 @@ def nc_profile_details(username):
         )
         profile_post_count = int(cur.fetchone()["total"] or 0)
 
+
         # --------------------------------------------------
-        # 10. Load authored posts
+        # 10. Load authored posts, including Kudos data
         # --------------------------------------------------
         cur.execute(
             """
@@ -1213,22 +1221,41 @@ def nc_profile_details(username):
                     WHERE c.post_id = p.id
                 ) AS comment_count,
 
+                (
+                    SELECT COUNT(*)::integer
+                    FROM public.nc_post_kudos AS k
+                    WHERE k.post_id = p.id
+                ) AS kudos_count,
+
                 EXISTS (
                     SELECT 1
-                    FROM public.nc_saved_posts sp
+                    FROM public.nc_post_kudos AS k
+                    WHERE k.post_id = p.id
+                    AND k.user_id = %s
+                ) AS kudos_by_me,
+
+                EXISTS (
+                    SELECT 1
+                    FROM public.nc_saved_posts AS sp
                     WHERE sp.post_id = p.id
                     AND sp.user_id = %s
                 ) AS saved_by_me
 
-            FROM public.nc_posts p
+            FROM public.nc_posts AS p
             WHERE p.user_id = %s
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT 50
             """,
-            (viewer_id, profile_id),
+            (
+                viewer_id,
+                viewer_id,
+                profile_id,
+            ),
         )
 
         profile_posts = cur.fetchall()
+        nc_attach_post_media(cur, profile_posts)
+
 
         # --------------------------------------------------
         # 11. Count accepted friends
@@ -2342,6 +2369,18 @@ def _nc_validate_post_media_bytes(extension, data):
     if extension == ".webm":
         return data.startswith(b"\x1a\x45\xdf\xa3")
 
+    # Music: MP3 (ID3 tag or frame sync), M4A (ftyp box), OGG, WAV.
+    if extension == ".mp3":
+        return data.startswith(b"ID3") or (
+            len(data) >= 2 and data[0] == 0xFF and (data[1] & 0xE0) == 0xE0
+        )
+    if extension == ".m4a":
+        return len(data) >= 12 and data[4:8] == b"ftyp"
+    if extension == ".ogg":
+        return data.startswith(b"OggS")
+    if extension == ".wav":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+
     return False
 
 
@@ -2365,6 +2404,94 @@ def _nc_remove_post_file(relative_path):
 
     except (OSError, ValueError):
         app.logger.warning("Unable to remove Nodigo post media: %s", relative_path)
+
+
+# ---- Multi-photo / music posts -------------------------------------------------
+def _nc_save_post_upload(upload, allowed_extensions, max_bytes, too_big_message):
+    """Validate and store one uploaded post file.
+
+    Returns (relative_path, extension, error_message). error_message is None on success.
+    """
+    extension = os.path.splitext(upload.filename or "")[1].lower()
+
+    if extension not in allowed_extensions:
+        return None, extension, "Unsupported file type: " + (extension or "unknown")
+
+    data = upload.stream.read(max_bytes + 1)
+
+    if len(data) > max_bytes:
+        return None, extension, too_big_message
+
+    if not _nc_validate_post_media_bytes(extension, data):
+        return (
+            None,
+            extension,
+            "A file is invalid or does not match its file extension.",
+        )
+
+    upload_dir = os.path.join(app.static_folder, "uploads", "nc_posts")
+    os.makedirs(upload_dir, exist_ok=True)
+
+    absolute_path = os.path.join(upload_dir, f"{uuid.uuid4().hex}{extension}")
+
+    with open(absolute_path, "wb") as media_file:
+        media_file.write(data)
+
+    relative_path = os.path.relpath(absolute_path, app.static_folder)
+    return relative_path.replace(os.sep, "/"), extension, None
+
+
+def nc_attach_post_media(cur, posts):
+    """Add post["media_items"] (photos/video, in order) and post["music"] to each post.
+
+    Older posts that only have nc_posts.media_path / media_type are handled too.
+    """
+    posts = [p for p in (posts or []) if p is not None]
+    if not posts:
+        return
+
+    def _post_id(p):
+        return p.get("post_id") or p.get("id")
+
+    ids = sorted({_post_id(p) for p in posts if _post_id(p)})
+    by_post = {}
+
+    if ids:
+        try:
+            cur.execute(
+                """
+                SELECT post_id, media_path, media_type, title
+                FROM public.nc_post_media
+                WHERE post_id = ANY(%s)
+                ORDER BY post_id, position, id
+                """,
+                (ids,),
+            )
+            for row in cur.fetchall():
+                by_post.setdefault(row["post_id"], []).append(row)
+        except Exception:
+            # The nc_post_media table has not been created yet: fall back to legacy media.
+            cur.connection.rollback()
+            app.logger.warning("nc_post_media is missing. Run nc_post_media.sql")
+
+    for p in posts:
+        rows = by_post.get(_post_id(p), [])
+        items = [
+            {"media_path": r["media_path"], "media_type": r["media_type"]}
+            for r in rows
+            if r["media_type"] in ("image", "video")
+        ]
+        music = next((r for r in rows if r["media_type"] == "audio"), None)
+
+        if not items and p.get("media_path") and p.get("media_type"):
+            items = [{"media_path": p["media_path"], "media_type": p["media_type"]}]
+
+        p["media_items"] = items
+        p["music"] = (
+            {"media_path": music["media_path"], "title": music["title"] or "Music"}
+            if music
+            else None
+        )
 
 
 # End
@@ -2416,8 +2543,15 @@ def nodigocircles_home_feed():
             content = request.form.get("content", "").strip()
             post_type = request.form.get("post_type", "update").strip().lower()
 
-            upload = request.files.get("post_media")
-            has_upload = bool(upload and upload.filename)
+            # Several photos (or one video) plus an optional song.
+            uploads = [
+                f for f in request.files.getlist("post_media") if f and f.filename
+            ]
+            music_upload = request.files.get("post_music")
+            if music_upload is not None and not music_upload.filename:
+                music_upload = None
+            music_title = request.form.get("music_title", "").strip()[:120]
+            has_upload = bool(uploads)
 
             allowed_types = {"update", "project", "question"}
 
@@ -2442,53 +2576,81 @@ def nodigocircles_home_feed():
                 )
                 return redirect(url_for("nodigocircles_home_feed"))
 
-            media_path = None
+            media_path = None  # first photo / the video: kept for older pages
             media_type = None
+            saved_media = []  # every stored file: {"path", "type", "title"}
 
-            # Validate and save an optional photo or video.
+            def _nc_cleanup_new_files():
+                for item in saved_media:
+                    _nc_remove_post_file(item["path"])
+
+            def _nc_reject(message):
+                _nc_cleanup_new_files()
+                flash(message, "error")
+                return redirect(url_for("nodigocircles_home_feed"))
+
             if has_upload:
-                original_name = upload.filename or ""
-                extension = os.path.splitext(original_name)[1].lower()
+                videos = [
+                    f
+                    for f in uploads
+                    if os.path.splitext(f.filename)[1].lower()
+                    in NC_POST_VIDEO_EXTENSIONS
+                ]
 
-                if extension not in NC_POST_MEDIA_EXTENSIONS:
-                    flash(
-                        "Unsupported media. Use JPG, PNG, GIF, WEBP, MP4, MOV, or WEBM.",
-                        "error",
+                if videos and len(uploads) > 1:
+                    return _nc_reject("Add either one video or several photos, not both.")
+
+                if len(uploads) > NC_POST_MAX_PHOTOS:
+                    return _nc_reject(
+                        f"You can add up to {NC_POST_MAX_PHOTOS} photos per post."
                     )
-                    return redirect(url_for("nodigocircles_home_feed"))
 
-                media_bytes = upload.stream.read(NC_POST_MEDIA_MAX_BYTES + 1)
-
-                if len(media_bytes) > NC_POST_MEDIA_MAX_BYTES:
-                    flash("Post media must be 50 MB or smaller.", "error")
-                    return redirect(url_for("nodigocircles_home_feed"))
-
-                if not _nc_validate_post_media_bytes(extension, media_bytes):
-                    flash(
-                        "The uploaded file is invalid or does not match its file extension.",
-                        "error",
+                for index, upload in enumerate(uploads):
+                    is_video = bool(videos)
+                    stored_path, _ext, error = _nc_save_post_upload(
+                        upload,
+                        NC_POST_VIDEO_EXTENSIONS if is_video else NC_POST_IMAGE_EXTENSIONS,
+                        NC_POST_MEDIA_MAX_BYTES if is_video else NC_POST_IMAGE_MAX_BYTES,
+                        "Videos must be 50 MB or smaller."
+                        if is_video
+                        else "Each photo must be 15 MB or smaller.",
                     )
-                    return redirect(url_for("nodigocircles_home_feed"))
+                    if error:
+                        return _nc_reject(error)
 
-                if extension in NC_POST_IMAGE_EXTENSIONS:
-                    media_type = "image"
-                else:
-                    media_type = "video"
+                    saved_media.append(
+                        {
+                            "path": stored_path,
+                            "type": "video" if is_video else "image",
+                            "title": None,
+                        }
+                    )
 
-                upload_dir = os.path.join(app.static_folder, "uploads", "nc_posts")
+                media_path = saved_media[0]["path"]
+                media_type = saved_media[0]["type"]
 
-                os.makedirs(upload_dir, exist_ok=True)
+            if music_upload is not None:
+                if not has_upload or media_type != "image":
+                    return _nc_reject("Music can only be added to a post with photos.")
 
-                safe_name = f"{uuid.uuid4().hex}{extension}"
+                stored_path, music_ext, error = _nc_save_post_upload(
+                    music_upload,
+                    NC_POST_AUDIO_EXTENSIONS,
+                    NC_POST_AUDIO_MAX_BYTES,
+                    "Music must be 15 MB or smaller.",
+                )
+                if error:
+                    return _nc_reject(error)
 
-                absolute_path = os.path.join(upload_dir, safe_name)
-
-                relative_path = os.path.relpath(absolute_path, app.static_folder)
-
-                media_path = relative_path.replace(os.sep, "/")
-
-                with open(absolute_path, "wb") as media_file:
-                    media_file.write(media_bytes)
+                saved_media.append(
+                    {
+                        "path": stored_path,
+                        "type": "audio",
+                        "title": music_title
+                        or os.path.splitext(music_upload.filename)[0][:120]
+                        or "Music",
+                    }
+                )
 
             # Save the post and its optional media information.
             try:
@@ -2521,14 +2683,31 @@ def nodigocircles_home_feed():
                         "Post creation failed: PostgreSQL returned no post ID."
                     )
 
+                # Every photo / the video / the song gets its own row, in order.
+                for position, item in enumerate(saved_media):
+                    cur.execute(
+                        """
+                        INSERT INTO public.nc_post_media
+                            (post_id, media_path, media_type, title, position)
+                        VALUES (%s, %s, %s, %s, %s)
+                        """,
+                        (
+                            saved_post["id"],
+                            item["path"],
+                            item["type"],
+                            item["title"],
+                            position,
+                        ),
+                    )
+
                 db.commit()
 
             except Exception:
                 db.rollback()
 
-                # If saving the post fails, remove the uploaded file too.
-                if media_path:
-                    _nc_remove_post_file(media_path)
+                # If saving the post fails, remove every uploaded file too.
+                for item in saved_media:
+                    _nc_remove_post_file(item["path"])
 
                 raise
 
@@ -2727,13 +2906,26 @@ def nodigocircles_home_feed():
                     FROM public.nc_post_comments AS total_comments
                     WHERE total_comments.post_id = f.post_id
                 ) AS comment_count,
+
+                (
+                    SELECT COUNT(*)::integer
+                    FROM public.nc_post_kudos AS k
+                    WHERE k.post_id = f.post_id
+                ) AS kudos_count,
+
+                EXISTS (
+                    SELECT 1
+                    FROM public.nc_post_kudos AS k
+                    WHERE k.post_id = f.post_id
+                    AND k.user_id = %s
+                ) AS kudos_by_me,
+
                 EXISTS (
                     SELECT 1
                     FROM public.nc_post_shares AS mine
                     WHERE mine.post_id = f.post_id
                     AND mine.user_id = %s
                 ) AS shared_by_me
-
             FROM feed_items AS f
 
             JOIN public.users AS actor
@@ -2748,10 +2940,11 @@ def nodigocircles_home_feed():
 
             LIMIT 100
             """,
-            (user_id,),
+            (user_id, user_id),
         )
 
         posts = cur.fetchall()
+        nc_attach_post_media(cur, posts)
 
         # LOAD UNEXPIRED MOMENTS v1.0(Oct 24, 2026)
 
@@ -2788,6 +2981,32 @@ def nodigocircles_home_feed():
         )
 
         moments = cur.fetchall()
+        
+        # GROUP ACTIVE MOMENTS BY MEMBER
+        # One story tile per member, with all their moments inside.
+        moment_groups_by_user = {}
+
+        for moment in moments:
+            moment_user_id = moment["user_id"]
+
+            if moment_user_id not in moment_groups_by_user:
+                moment_groups_by_user[moment_user_id] = {
+                    "user_id": moment_user_id,
+                    "display_name": moment["display_name"],
+                    "username": moment["username"],
+                    "moments": [],
+                }
+
+            moment_groups_by_user[moment_user_id]["moments"].append(moment)
+
+        # Keep member groups ordered by their newest moment.
+        moment_groups = list(moment_groups_by_user.values())
+
+        # The SQL returns newest first. Reverse each member's moments
+        # so their stories play oldest to newest.
+        for group in moment_groups:
+            group["moments"].reverse()
+            
         # Additonal feature Notification (Oct 29,2026)
         cur.execute(
             """
@@ -2850,6 +3069,7 @@ def nodigocircles_home_feed():
             # Additional feature calling (Oct 29, 2026)
             recent_notifications=recent_notifications,
             notification_unread_count=notification_unread_count,
+            moment_groups=moment_groups,
             profile_user=profile_user,
         )
 
@@ -2862,61 +3082,92 @@ def nodigocircles_home_feed():
         cur.close()
 
 
+
 # Nodigo Moment Function
 @app.post("/nc/moments")
 def nc_create_moment():
     user_id = session.get("user_id")
+
     if user_id is None:
         return redirect(url_for("login"))
 
     content = (request.form.get("content") or "").strip()
     emoji = request.form.get("emoji", "✦")
     background_theme = request.form.get("background_theme", "plum")
-    upload = request.files.get("image")
 
+    # The HTML form uses name="image".
+    upload = request.files.get("image")
+    has_upload = bool(upload and upload.filename.strip())
+
+    # Require either text or an image.
+    if not content and not has_upload:
+        flash("Please write something or attach a photo first.", "error")
+        return redirect(url_for("nodigocircles_home_feed"))
+
+    # Validate Moment settings.
     if emoji not in NC_MOMENT_EMOJIS:
         emoji = "✦"
+
     if background_theme not in NC_MOMENT_THEMES:
         background_theme = "plum"
+
     if len(content) > 500:
         flash("A moment must be 500 characters or fewer.", "error")
         return redirect(url_for("nodigocircles_home_feed"))
 
-    has_upload = bool(upload and upload.filename)
-    if not content and not has_upload:
-        flash("Write a moment or choose a photo first.", "error")
-        return redirect(url_for("nodigocircles_home_feed"))
-
     image_path = None
     absolute_image_path = None
+
+    # Process optional image upload.
     if has_upload:
         original_name = upload.filename or ""
         extension = os.path.splitext(original_name)[1].lower()
+
         if extension not in NC_MOMENT_ALLOWED_EXTENSIONS:
             flash("Use a PNG, JPG, GIF, or WEBP image.", "error")
             return redirect(url_for("nodigocircles_home_feed"))
 
         image_bytes = upload.stream.read(NC_MOMENT_MAX_BYTES + 1)
+
         if len(image_bytes) > NC_MOMENT_MAX_BYTES:
             flash("Moment photos must be 5 MB or smaller.", "error")
             return redirect(url_for("nodigocircles_home_feed"))
+
         if not _nc_validate_image_bytes(extension, image_bytes):
             flash(
-                "The uploaded file does not look like a valid supported image.", "error"
+                "The uploaded file does not look like a valid supported image.",
+                "error"
             )
             return redirect(url_for("nodigocircles_home_feed"))
 
-        upload_dir = os.path.join(app.static_folder, "uploads", "nc_moments")
+        upload_dir = os.path.join(
+            app.static_folder,
+            "uploads",
+            "nc_moments"
+        )
         os.makedirs(upload_dir, exist_ok=True)
+
         safe_name = f"{uuid.uuid4().hex}{extension}"
         absolute_image_path = os.path.join(upload_dir, safe_name)
-        relative_path = os.path.relpath(absolute_image_path, app.static_folder)
+
+        relative_path = os.path.relpath(
+            absolute_image_path,
+            app.static_folder
+        )
         image_path = relative_path.replace(os.sep, "/")
-        with open(absolute_image_path, "wb") as image_file:
-            image_file.write(image_bytes)
+
+        try:
+            with open(absolute_image_path, "wb") as image_file:
+                image_file.write(image_bytes)
+
+        except OSError:
+            app.logger.exception("Failed to save Nodigo Moment image")
+            flash("We couldn't save your Moment photo. Please try again.", "error")
+            return redirect(url_for("nodigocircles_home_feed"))
 
     db = get_db()
     cur = db.cursor()
+
     try:
         cur.execute(
             """
@@ -2937,16 +3188,42 @@ def nc_create_moment():
             )
             RETURNING id
             """,
-            (user_id, content or None, emoji, image_path, background_theme),
+            (
+                user_id,
+                content or None,
+                emoji,
+                image_path,
+                background_theme
+            ),
         )
+
+        saved_moment = cur.fetchone()
+
+        if saved_moment is None:
+            raise RuntimeError(
+                "Moment creation failed: PostgreSQL returned no moment ID."
+            )
+
         db.commit()
+
+        app.logger.info(
+            "Nodigo Moment saved: moment_id=%s, user_id=%s, image=%s",
+            saved_moment["id"],
+            user_id,
+            image_path or "none"
+        )
+
         flash("Your moment is live for the next 24 hours!", "success")
+
     except Exception:
         db.rollback()
+
         if image_path:
             _nc_remove_moment_file(image_path)
+
         app.logger.exception("Failed to create Nodigo Circles moment")
         flash("We couldn't share your moment. Please try again.", "error")
+
     finally:
         cur.close()
 
@@ -2965,7 +3242,7 @@ def nc_share_post(post_id):
     cur = db.cursor()
 
     try:
-        # 1. Verify the original post exists before inserting anything.
+        # 1. Verify that the original post exists.
         cur.execute(
             """
             SELECT id, user_id
@@ -2980,12 +3257,18 @@ def nc_share_post(post_id):
             flash("That post is no longer available.", "error")
             return redirect(url_for("nodigocircles_home_feed"))
 
-        # 2. Do not allow users to pass on their own posts.
-        if original_post["user_id"] == user_id:
-            flash("That's your own post—you don't need to pass it on.", "info")
+        original_author_id = original_post["user_id"]
+
+        # 2. Prevent sharing your own post.
+        if original_author_id == user_id:
+            flash(
+                "That's your own post—you don't need to pass it on.",
+                "info",
+            )
             return redirect(url_for("nodigocircles_home_feed"))
 
-        # 3. Save the share. A duplicate share will return no row.
+        # 3. Insert the share.
+        # Requires a UNIQUE constraint on (user_id, post_id).
         cur.execute(
             """
             INSERT INTO public.nc_post_shares (user_id, post_id)
@@ -2995,46 +3278,16 @@ def nc_share_post(post_id):
             """,
             (user_id, post_id),
         )
+
         share = cur.fetchone()
 
         if share is None:
-            # Nothing new was inserted. End this transaction cleanly.
             db.commit()
-            flash("You've already shared this post.", "info")
+            flash("You've already passed on this post.", "info")
             return redirect(url_for("nodigocircles_home_feed"))
 
-        # 4. Get the name of the person who shared the post.
-        cur.execute(
-            """
-            SELECT COALESCE(
-                NULLIF(BTRIM(display_name), ''),
-                username
-            ) AS display_name
-            FROM public.users
-            WHERE id = %s
-            """,
-            (user_id,),
-        )
-        sharing_actor = cur.fetchone()
-
-        actor_name = (
-            sharing_actor["display_name"]
-            if sharing_actor and sharing_actor["display_name"]
-            else "Someone"
-        )
-
-        # 5. Notify the original author.
-        create_nc_notification(
-            cur,
-            recipient_user_id=original_post["user_id"],
-            actor_user_id=user_id,
-            notification_type="post_shared",
-            title="Your post was shared",
-            message=f"{actor_name} shared one of your posts.",
-            target_url=url_for("nc_post_detail", post_id=post_id),
-        )
-
-        # 6. Commit the share AND notification before reporting success.
+        # 4. Commit the share independently.
+        # A notification error must not undo a successful share.
         db.commit()
 
         app.logger.info(
@@ -3044,20 +3297,91 @@ def nc_share_post(post_id):
             share["id"],
         )
 
-        flash("Post shared successfully!", "success")
+        # 5. Check the original author's notification preference.
+        try:
+            cur.execute(
+                """
+                SELECT notify_post_shares
+                FROM public.nc_user_settings
+                WHERE user_id = %s
+                """,
+                (original_author_id,),
+            )
+
+            recipient_settings = cur.fetchone()
+
+            # Preserve the application's default when no settings row exists.
+            allow_share_notification = (
+                recipient_settings["notify_post_shares"]
+                if recipient_settings
+                else NC_SETTINGS_DEFAULTS["notify_post_shares"]
+            )
+
+            if allow_share_notification:
+                cur.execute(
+                    """
+                    SELECT COALESCE(
+                        NULLIF(BTRIM(display_name), ''),
+                        username
+                    ) AS display_name
+                    FROM public.users
+                    WHERE id = %s
+                    """,
+                    (user_id,),
+                )
+
+                sharing_actor = cur.fetchone()
+
+                actor_name = (
+                    sharing_actor["display_name"]
+                    if sharing_actor and sharing_actor["display_name"]
+                    else "Someone"
+                )
+
+                create_nc_notification(
+                    cur,
+                    recipient_user_id=original_author_id,
+                    actor_user_id=user_id,
+                    notification_type="post_shared",
+                    title="Your post was shared",
+                    message=f"{actor_name} shared one of your posts.",
+                    target_url=url_for(
+                        "nc_post_detail",
+                        post_id=post_id,
+                    ),
+                )
+
+                db.commit()
+
+        except Exception:
+            # Roll back only the notification transaction.
+            # The share itself was already committed above.
+            db.rollback()
+
+            app.logger.exception(
+                "Share saved, but notification failed: "
+                "post_id=%s, recipient_id=%s",
+                post_id,
+                original_author_id,
+            )
+
+        flash("Post passed on successfully!", "success")
         return redirect(url_for("nodigocircles_home_feed"))
 
     except Exception:
         db.rollback()
+
         app.logger.exception(
-            "Failed to share Nodigo post %s for user %s",
+            "Failed to pass on Nodigo post %s for user %s",
             post_id,
             user_id,
         )
+
         flash(
             "We couldn't pass this post on. Please check the Flask terminal.",
             "error",
         )
+
         return redirect(url_for("nodigocircles_home_feed"))
 
     finally:
@@ -3240,6 +3564,23 @@ def nc_delete_post(post_id):
 
         media_path = post.get("media_path")
 
+        # Every other file of this post (extra photos, song) is removed too.
+        extra_media_paths = []
+        try:
+            cur.execute(
+                "SELECT media_path FROM public.nc_post_media WHERE post_id = %s",
+                (post_id,),
+            )
+            extra_media_paths = [r["media_path"] for r in cur.fetchall()]
+        except Exception:
+            db.rollback()
+            extra_media_paths = []
+            # Re-lock the post after the rollback above.
+            cur.execute(
+                "SELECT id FROM public.nc_posts WHERE id = %s FOR UPDATE",
+                (post_id,),
+            )
+
         # Remove repost/share records referencing this original post.
         cur.execute(
             """
@@ -3270,6 +3611,10 @@ def nc_delete_post(post_id):
         db.commit()
 
         # Remove the uploaded media only after the database deletion succeeds.
+        for extra_path in extra_media_paths:
+            if extra_path != media_path:
+                _nc_remove_post_file(extra_path)
+
         if media_path:
             try:
                 _nc_remove_post_file(media_path)
@@ -3338,6 +3683,18 @@ def nc_post_detail(post_id):
                     FROM public.nc_post_shares s
                     WHERE s.post_id = p.id
                 ) AS share_count,
+                (
+                    SELECT COUNT(*)::integer
+                    FROM public.nc_post_kudos k
+                    WHERE k.post_id = p.id
+                ) AS kudos_count,
+
+                EXISTS (
+                    SELECT 1
+                    FROM public.nc_post_kudos k
+                    WHERE k.post_id = p.id
+                    AND k.user_id = %s
+                ) AS kudos_by_me,
                 EXISTS (
                     SELECT 1
                     FROM public.nc_post_shares mine
@@ -3348,7 +3705,7 @@ def nc_post_detail(post_id):
             JOIN public.users u ON u.id = p.user_id
             WHERE p.id = %s
             """,
-            (user_id, post_id),
+            (user_id, user_id, post_id),
         )
 
         post = cur.fetchone()
@@ -3356,6 +3713,8 @@ def nc_post_detail(post_id):
         if post is None:
             flash("That post could not be found.", "error")
             return redirect(url_for("nodigocircles_home_feed"))
+
+        nc_attach_post_media(cur, [post])
 
         return render_template(
             "nc/post_detail.html",
@@ -3372,7 +3731,171 @@ def nc_post_detail(post_id):
     finally:
         cur.close()
 
+# Nodigo Circles Kudos Feature | Date Added: Dec 1, 2026
 
+@app.post("/nc/posts/<int:post_id>/kudos")
+def nc_toggle_post_kudos(post_id):
+    """Give or remove Kudos from a post and broadcast the updated count."""
+
+    user_id = session.get("user_id")
+
+    if user_id is None:
+        return jsonify({
+            "success": False,
+            "message": "Please log in to give Kudos."
+        }), 401
+
+    db = get_db()
+    cur = db.cursor()
+
+    try:
+        # Lock the original post while processing this reaction.
+        cur.execute(
+            """
+            SELECT
+                p.id,
+                p.user_id,
+                COALESCE(
+                    NULLIF(BTRIM(u.display_name), ''),
+                    u.username
+                ) AS author_name
+            FROM public.nc_posts AS p
+            JOIN public.users AS u
+                ON u.id = p.user_id
+            WHERE p.id = %s
+            FOR UPDATE OF p
+            """,
+            (post_id,)
+        )
+
+        post = cur.fetchone()
+
+        if post is None:
+            return jsonify({
+                "success": False,
+                "message": "Post not found."
+            }), 404
+
+        # Check whether this member has already given Kudos.
+        cur.execute(
+            """
+            SELECT 1
+            FROM public.nc_post_kudos
+            WHERE post_id = %s
+              AND user_id = %s
+            """,
+            (post_id, user_id)
+        )
+
+        existing_kudos = cur.fetchone()
+
+        if existing_kudos:
+            cur.execute(
+                """
+                DELETE FROM public.nc_post_kudos
+                WHERE post_id = %s
+                  AND user_id = %s
+                """,
+                (post_id, user_id)
+            )
+
+            kudos_active = False
+
+        else:
+            cur.execute(
+                """
+                INSERT INTO public.nc_post_kudos
+                    (post_id, user_id)
+                VALUES (%s, %s)
+                ON CONFLICT (post_id, user_id) DO NOTHING
+                """,
+                (post_id, user_id)
+            )
+
+            kudos_active = cur.rowcount == 1
+
+            # Notify the original post author.
+            if kudos_active:
+                actor_name = (
+                    session.get("display_name")
+                    or session.get("username")
+                    or "Someone"
+                )
+
+                create_nc_notification(
+                    cur,
+                    recipient_user_id=post["user_id"],
+                    actor_user_id=user_id,
+                    notification_type="post_kudos",
+                    title="Someone gave your post Kudos",
+                    message=f"{actor_name} gave your post Kudos.",
+                    target_url=url_for(
+                        "nc_post_detail",
+                        post_id=post_id
+                    )
+                )
+
+        # Get the updated Kudos count.
+        cur.execute(
+            """
+            SELECT COUNT(*)::integer AS kudos_count
+            FROM public.nc_post_kudos
+            WHERE post_id = %s
+            """,
+            (post_id,)
+        )
+
+        count_row = cur.fetchone()
+        kudos_count = count_row["kudos_count"] if count_row else 0
+
+        # Save the database transaction first.
+        db.commit()
+
+    except Exception:
+        db.rollback()
+
+        app.logger.exception(
+            "Failed to toggle Kudos for post %s by user %s",
+            post_id,
+            user_id
+        )
+
+        return jsonify({
+            "success": False,
+            "message": "Unable to update Kudos. Please try again."
+        }), 500
+
+    finally:
+        cur.close()
+
+    # Broadcast only after the database commit succeeds.
+    # socketio must be your existing Flask-SocketIO instance.
+    try:
+        socketio.emit(
+            "nc_kudos_updated",
+            {
+                "post_id": post_id,
+                "kudos_count": kudos_count
+            }
+        )
+    except Exception:
+        # The Kudos transaction has already committed.
+        # Do not report the database operation as failed.
+        app.logger.exception(
+            "Failed to broadcast Kudos update for post %s",
+            post_id
+        )
+
+    return jsonify({
+        "success": True,
+        "active": kudos_active,
+        "kudos_count": kudos_count,
+        "message": (
+            "Kudos added."
+            if kudos_active
+            else "Kudos removed."
+        )
+    })
 # Nodigo Circles Saved Posts Feature (Date Added: Nov 18, 2026)
 
 
@@ -3442,7 +3965,7 @@ def nc_unsave_post(post_id):
             WHERE user_id = %s
               AND post_id = %s
             """,
-            (user_id, post_id),
+            (user_id, user_id, post_id),
         )
 
         db.commit()
@@ -3556,7 +4079,6 @@ def _nc_fetch_notifications(cur, user_id, limit=100):
     return notifications, (unread_row["unread_count"] if unread_row else 0)
 
 
-# POST COMMENTS API (Date Added: Nov 16, 2026)
 def _nc_comment_to_json(comment):
     """Convert a database comment row into a JSON-safe dictionary."""
     created_at = comment.get("created_at")
@@ -3566,6 +4088,7 @@ def _nc_comment_to_json(comment):
         "id": comment["id"],
         "post_id": comment["post_id"],
         "user_id": comment["user_id"],
+        "parent_comment_id": comment.get("parent_comment_id"),
         "content": comment["content"],
         "display_name": comment["display_name"],
         "username": comment["username"],
@@ -3587,6 +4110,7 @@ def _nc_get_comment_by_id(cur, comment_id):
             c.id,
             c.post_id,
             c.user_id,
+            c.parent_comment_id,
             c.content,
             c.created_at,
             c.edited_at,
@@ -3601,30 +4125,37 @@ def _nc_get_comment_by_id(cur, comment_id):
         """,
         (comment_id,),
     )
+
     return cur.fetchone()
 
 
-# GET COMMENTS FOR A POST
+# GET COMMENTS FOR A POST (Updated for Replies)
 @app.get("/nc/posts/<int:post_id>/comments")
 def nc_get_post_comments(post_id):
     user_id = session.get("user_id")
 
     if user_id is None:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": "Please log in to view comments.",
-                }
-            ),
-            401,
-        )
+        return jsonify({
+            "success": False,
+            "message": "Please log in to view comments.",
+        }), 401
+
+    # Paginate top-level comments. Replies belonging to each selected root
+    # are fetched recursively so a thread is never split across pages.
+    uses_pagination = "limit" in request.args or "offset" in request.args
+    try:
+        limit = int(request.args.get("limit", 6))
+        offset = int(request.args.get("offset", 0))
+    except (TypeError, ValueError):
+        limit, offset = 6, 0
+
+    limit = max(1, min(limit, 20))
+    offset = max(0, offset)
 
     db = get_db()
     cur = db.cursor()
 
     try:
-        # Confirm that the original post exists.
         cur.execute(
             """
             SELECT id
@@ -3633,54 +4164,102 @@ def nc_get_post_comments(post_id):
             """,
             (post_id,),
         )
-
         if cur.fetchone() is None:
-            return (
-                jsonify(
-                    {
-                        "success": False,
-                        "message": "This post could not be found.",
-                    }
-                ),
-                404,
-            )
+            return jsonify({
+                "success": False,
+                "message": "This post could not be found.",
+            }), 404
 
-        # Load comments in chronological order.
         cur.execute(
             """
             SELECT
-                c.id,
-                c.post_id,
-                c.user_id,
-                c.content,
-                c.created_at,
-                c.edited_at,
-                COALESCE(
-                    NULLIF(BTRIM(u.display_name), ''),
-                    u.username
-                ) AS display_name,
-                u.username
-            FROM public.nc_post_comments c
-            JOIN public.users u ON u.id = c.user_id
-            WHERE c.post_id = %s
-            ORDER BY c.created_at ASC, c.id ASC
+                COUNT(*) AS total_count,
+                COUNT(*) FILTER (WHERE parent_comment_id IS NULL) AS root_count
+            FROM public.nc_post_comments
+            WHERE post_id = %s
             """,
             (post_id,),
         )
+        counts = cur.fetchone()
+        total_count = int(counts["total_count"] or 0)
+        root_count = int(counts["root_count"] or 0)
 
-        comments = [_nc_comment_to_json(row) for row in cur.fetchall()]
+        # Preserve the old full-list response for any existing callers that
+        # do not pass pagination parameters. The two updated templates pass
+        # limit/offset and receive six root threads per request.
+        if not uses_pagination:
+            limit = max(root_count, 1)
+            offset = 0
 
-        return (
-            jsonify(
-                {
-                    "success": True,
-                    "comments": comments,
-                    "count": len(comments),
-                    "current_user_id": user_id,
-                }
-            ),
-            200,
+        cur.execute(
+            """
+            SELECT id
+            FROM public.nc_post_comments
+            WHERE post_id = %s
+              AND parent_comment_id IS NULL
+            ORDER BY created_at ASC, id ASC
+            LIMIT %s OFFSET %s
+            """,
+            (post_id, limit, offset),
         )
+        root_ids = [row["id"] for row in cur.fetchall()]
+
+        comments = []
+        if root_ids:
+            cur.execute(
+                """
+                WITH RECURSIVE comment_tree AS (
+                    SELECT c.id
+                    FROM public.nc_post_comments c
+                    WHERE c.post_id = %s
+                      AND c.id = ANY(%s)
+
+                    UNION ALL
+
+                    SELECT child.id
+                    FROM public.nc_post_comments child
+                    JOIN comment_tree parent
+                      ON child.parent_comment_id = parent.id
+                    WHERE child.post_id = %s
+                )
+                SELECT
+                    c.id,
+                    c.post_id,
+                    c.user_id,
+                    c.parent_comment_id,
+                    c.content,
+                    c.created_at,
+                    c.edited_at,
+                    COALESCE(
+                        NULLIF(BTRIM(u.display_name), ''),
+                        u.username
+                    ) AS display_name,
+                    u.username
+                FROM comment_tree tree
+                JOIN public.nc_post_comments c ON c.id = tree.id
+                JOIN public.users u ON u.id = c.user_id
+                ORDER BY c.created_at ASC, c.id ASC
+                """,
+                (post_id, root_ids, post_id),
+            )
+            comments = [
+                _nc_comment_to_json(row)
+                for row in cur.fetchall()
+            ]
+
+        root_page_count = len(root_ids)
+        has_more = offset + root_page_count < root_count
+
+        return jsonify({
+            "success": True,
+            "comments": comments,
+            "count": total_count,
+            "root_count": root_count,
+            "root_page_count": root_page_count,
+            "has_more": has_more,
+            "next_offset": offset + root_page_count,
+            "current_user_id": user_id,
+        }), 200
 
     except Exception:
         db.rollback()
@@ -3688,21 +4267,15 @@ def nc_get_post_comments(post_id):
             "Failed to load comments for post %s",
             post_id,
         )
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": "Unable to load comments right now.",
-                }
-            ),
-            500,
-        )
+        return jsonify({
+            "success": False,
+            "message": "Unable to load comments right now.",
+        }), 500
 
     finally:
         cur.close()
 
 
-# ADD A COMMENT
 @app.post("/nc/posts/<int:post_id>/comments")
 def nc_add_post_comment(post_id):
     user_id = session.get("user_id")
@@ -3720,7 +4293,25 @@ def nc_add_post_comment(post_id):
 
     data = request.get_json(silent=True) or {}
     content = data.get("content", "")
+    
+    raw_parent_comment_id = data.get("parent_comment_id")
+    parent_comment_id = None
 
+    if raw_parent_comment_id is not None:
+        try:
+            parent_comment_id = int(raw_parent_comment_id)
+        except (TypeError, ValueError):
+            return jsonify({
+                "success": False,
+                "message": "Invalid parent comment.",
+            }), 400
+
+        if parent_comment_id <= 0:
+            return jsonify({
+                "success": False,
+                "message": "Invalid parent comment.",
+            }), 400
+            
     if not isinstance(content, str):
         return (
             jsonify(
@@ -3774,6 +4365,35 @@ def nc_add_post_comment(post_id):
             (post_id,),
         )
         post = cur.fetchone()
+        
+        # If this is a reply, verify that its parent belongs to this post
+        # and is a top-level comment. Replies cannot have replies.
+        parent_comment = None
+
+        if parent_comment_id is not None:
+            cur.execute(
+                """
+                SELECT id, post_id, user_id, parent_comment_id
+                FROM public.nc_post_comments
+                WHERE id = %s
+                FOR UPDATE
+                """,
+                (parent_comment_id,),
+            )
+
+            parent_comment = cur.fetchone()
+
+            if parent_comment is None:
+                return jsonify({
+                    "success": False,
+                    "message": "The comment you are replying to no longer exists.",
+                }), 404
+
+            if parent_comment["post_id"] != post_id:
+                return jsonify({
+                    "success": False,
+                    "message": "You cannot reply to a comment from another post.",
+                }), 400
 
         if post is None:
             return (
@@ -3790,11 +4410,16 @@ def nc_add_post_comment(post_id):
         cur.execute(
             """
             INSERT INTO public.nc_post_comments
-                (post_id, user_id, content)
-            VALUES (%s, %s, %s)
+                (post_id, user_id, parent_comment_id, content)
+            VALUES (%s, %s, %s, %s)
             RETURNING id
             """,
-            (post_id, user_id, content),
+            (
+                post_id,
+                user_id,
+                parent_comment_id,
+                content,
+            ),
         )
 
         inserted = cur.fetchone()

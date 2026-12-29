@@ -1,591 +1,698 @@
 {# templates/nc/photo_viewer.html
-    Facebook-style photo viewer with inline comments (home feed + profile).
-    Include it ONCE in base.html, just before </body>:  {% include 'nc/photo_viewer.html' %}
-    Do not include it from child templates or paste it into them. #} <style>
-    /** Facebook-style photo viewer with inline comments | Updated: Nov 26, 2026 **/
-    .nc-post-media a>img {
-        cursor: zoom-in;
-    }
+   Facebook-style photo viewer with inline comments (home feed + profile).
+   Include it ONCE in base.html, just before </body>:  {% include 'nc/photo_viewer.html' %}
+   Do not include it from child templates or paste it into them. #}
+<style>
 
-    body.nc-mv-open {
-        overflow: hidden;
-    }
+body.nc-mv-open { overflow: hidden; }
 
-    .nc-mv {
-        width: 100vw;
-        max-width: 100vw;
-        height: 100dvh;
-        max-height: 100dvh;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        background: #000;
-        color: #fff;
-        overflow: hidden;
-    }
+.nc-mv {
+    width: 100vw; max-width: 100vw;
+    height: 100dvh; max-height: 100dvh;
+    margin: 0; padding: 0; border: 0;
+    background: #000; color: #fff; overflow: hidden;
+}
+.nc-mv::backdrop { background: #000; }
+.nc-mv[open] { animation: ncMvIn .18s ease-out; }
+@keyframes ncMvIn { from { opacity: 0; } to { opacity: 1; } }
 
-    .nc-mv::backdrop {
-        background: #000;
-    }
+.nc-mv-shell { display: flex; width: 100%; height: 100%; }
 
-    .nc-mv[open] {
-        animation: ncMvIn .18s ease-out;
-    }
+/* ---------- LEFT: photo stage ---------- */
+.nc-mv-stage {
+    position: relative; flex: 1 1 auto; min-width: 0;
+    display: grid; place-items: center; overflow: hidden;
+    background: #000; touch-action: none; user-select: none;
+}
+.nc-mv-img {
+    display: block; max-width: 100%; max-height: 100%; object-fit: contain;
+    transform-origin: center center; -webkit-user-drag: none;
+    will-change: transform; cursor: zoom-in;
+}
+.nc-mv-stage.is-zoomed .nc-mv-img { cursor: grab; }
+.nc-mv-stage.is-dragging .nc-mv-img { cursor: grabbing; }
+.nc-mv-img.is-loading { opacity: 0; }
 
-    @keyframes ncMvIn {
-        from {
-            opacity: 0;
-        }
+.nc-mv-spinner {
+    position: absolute; top: 50%; left: 50%;
+    width: 42px; height: 42px; margin: -21px 0 0 -21px;
+    border: 4px solid rgba(255,255,255,.2); border-top-color: #fff;
+    border-radius: 50%; animation: ncMvSpin .8s linear infinite;
+}
+.nc-mv-spinner[hidden] { display: none; }
+@keyframes ncMvSpin { to { transform: rotate(360deg); } }
 
-        to {
-            opacity: 1;
-        }
-    }
+.nc-mv-close, .nc-mv-nav {
+    position: absolute; z-index: 5; display: grid; place-items: center;
+    border: 0; border-radius: 50%;
+    background: rgba(255,255,255,.14); color: #fff; cursor: pointer;
+    transition: background .15s ease;
+}
+.nc-mv-close:hover, .nc-mv-nav:hover { background: rgba(255,255,255,.28); }
+.nc-mv-close:focus-visible, .nc-mv-nav:focus-visible, .nc-mv-tool:focus-visible,
+.nc-mv-send:focus-visible { outline: 3px solid #a993df; outline-offset: 2px; }
+.nc-mv-close {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    z-index: 10010;
 
-    .nc-mv-shell {
-        display: flex;
-        width: 100%;
-        height: 100%;
-    }
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
-    /* ---------- LEFT: photo stage ---------- */
-    .nc-mv-stage {
-        position: relative;
-        flex: 1 1 auto;
-        min-width: 0;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        background: #000;
-        touch-action: none;
-        user-select: none;
-    }
+    width: 46px;
+    height: 46px;
+    padding: 0;
 
-    .nc-mv-img {
-        display: block;
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
-        transform-origin: center center;
-        -webkit-user-drag: none;
-        will-change: transform;
-        cursor: zoom-in;
-    }
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
 
-    .nc-mv-stage.is-zoomed .nc-mv-img {
-        cursor: grab;
-    }
+    background: rgba(20, 17, 26, 0.82);
+    color: #ffffff !important;
 
-    .nc-mv-stage.is-dragging .nc-mv-img {
-        cursor: grabbing;
-    }
+    font-family: Arial, sans-serif;
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1;
 
-    .nc-mv-img.is-loading {
-        opacity: 0;
-    }
+    cursor: pointer;
 
-    .nc-mv-spinner {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 42px;
-        height: 42px;
-        margin: -21px 0 0 -21px;
-        border: 4px solid rgba(255, 255, 255, .2);
-        border-top-color: #fff;
-        border-radius: 50%;
-        animation: ncMvSpin .8s linear infinite;
-    }
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
 
-    .nc-mv-spinner[hidden] {
-        display: none;
-    }
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+.nc-mv-close:hover {
+    background: #e5485d;
+    color: #ffffff !important;
+    transform: scale(1.08);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.4);
+}
 
-    @keyframes ncMvSpin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
+.nc-mv-close:active {
+    transform: scale(0.94);
+}
 
-    .nc-mv-close,
-    .nc-mv-nav {
-        position: absolute;
-        z-index: 5;
-        display: grid;
-        place-items: center;
-        border: 0;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, .14);
-        color: #fff;
-        cursor: pointer;
-        transition: background .15s ease;
-    }
+.nc-mv-close:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 3px;
+}
 
-    .nc-mv-close:hover,
-    .nc-mv-nav:hover {
-        background: rgba(255, 255, 255, .28);
-    }
-
-    .nc-mv-close:focus-visible,
-    .nc-mv-nav:focus-visible,
-    .nc-mv-tool:focus-visible,
-    .nc-mv-send:focus-visible {
-        outline: 3px solid #a993df;
-        outline-offset: 2px;
-    }
-
+@media (max-width: 600px) {
     .nc-mv-close {
         top: 14px;
         left: 14px;
-        width: 42px;
-        height: 42px;
-        font-size: 26px;
-        line-height: 1;
-    }
-
-    .nc-mv-nav {
-        top: 50%;
-        width: 46px;
-        height: 46px;
-        margin-top: -23px;
+        width: 44px;
+        height: 44px;
         font-size: 30px;
-        line-height: 1;
+    }
+}
+.nc-mv-nav { top: 50%; width: 46px; height: 46px; margin-top: -23px; font-size: 30px; line-height: 1; }
+.nc-mv-nav[hidden] { display: none; }
+.nc-mv-prev { left: 16px; }
+.nc-mv-next { right: 16px; }
+
+.nc-mv-counter {
+    position: absolute; top: 22px; left: 50%; z-index: 5; transform: translateX(-50%);
+    padding: 5px 13px; border-radius: 999px; background: rgba(0,0,0,.55);
+    font-size: 12px; font-weight: 700;
+}
+.nc-mv-counter[hidden] { display: none; }
+
+.nc-mv-toolbar {
+    position: absolute; left: 50%; bottom: 18px; z-index: 5; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px; padding: 5px;
+    border-radius: 999px; background: rgba(0,0,0,.55); backdrop-filter: blur(6px);
+}
+.nc-mv-tool {
+    min-width: 36px; height: 36px; padding: 0 10px; border: 0; border-radius: 999px;
+    background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 700;
+    text-decoration: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.nc-mv-tool:hover { background: rgba(255,255,255,.18); }
+.nc-mv-zoom-label { min-width: 46px; text-align: center; font-size: 12px; font-weight: 700; }
+
+/* ---------- RIGHT: details + comments ---------- */
+.nc-mv-panel {
+    flex: 0 0 390px; display: flex; flex-direction: column; min-height: 0;
+    background: var(--card, #fff); color: var(--ink, #30263e);
+}
+.nc-mv-panel-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 16px 18px 12px; border-bottom: 1px solid var(--line, #e7e1ed);
+}
+.nc-mv-who { min-width: 0; }
+.nc-mv-author {
+    display: block; color: inherit; font-weight: 750; font-size: 14px;
+    text-decoration: none; overflow-wrap: anywhere;
+}
+.nc-mv-author:hover { text-decoration: underline; }
+.nc-mv-meta { display: block; margin-top: 2px; color: var(--muted, #81788f); font-size: 12px; overflow-wrap: anywhere; }
+
+.nc-mv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nc-mv-caption {
+    margin: 0; padding: 14px 18px 4px; font-size: 14px; line-height: 1.6;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nc-mv-caption[hidden] { display: none; }
+.nc-mv-stats {
+    margin: 10px 18px 0; padding: 10px 0 8px;
+    border-top: 1px solid var(--line, #e7e1ed);
+    color: var(--muted, #81788f); font-size: 13px; font-weight: 650;
+}
+.nc-mv-comments { padding: 4px 18px 14px; }
+.nc-mv-status { padding: 26px 8px; color: var(--muted, #81788f); text-align: center; font-size: 13px; }
+
+.nc-mv-comment { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; }
+.nc-mv-c-avatar {
+    flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center;
+    border-radius: 50%; background: var(--plum, #8066a5); color: #fff !important;
+    font-size: 12px; font-weight: 800; text-decoration: none !important;
+}
+.nc-mv-c-body { flex: 1 1 auto; min-width: 0; }
+.nc-mv-c-bubble {
+    display: inline-block; max-width: 100%; padding: 8px 12px;
+    border-radius: 18px; background: var(--paper, #f0f2f5); box-sizing: border-box;
+}
+.nc-mv-c-name {
+    display: block; color: var(--ink, #30263e); font-size: 13px; font-weight: 750; text-decoration: none;
+}
+.nc-mv-c-name:hover { text-decoration: underline; }
+.nc-mv-c-text {
+    margin: 2px 0 0; font-size: 14px; line-height: 1.45;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nc-mv-c-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    margin: 3px 0 0 12px; font-size: 12px; color: var(--muted, #81788f);
+}
+.nc-mv-c-action {
+    padding: 0; border: 0; background: transparent; color: var(--muted, #81788f);
+    font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.nc-mv-c-action:hover { text-decoration: underline; color: var(--ink, #30263e); }
+.nc-mv-c-action:disabled { opacity: .5; cursor: default; text-decoration: none; }
+
+/* ---------- Replies inside the media viewer ---------- */
+.nc-mv-replies {
+    margin: 2px 0 8px 22px;
+    padding-left: 10px;
+    border-left: 2px solid var(--line, #e7e1ed);
+}
+
+.nc-mv-reply .nc-mv-c-avatar {
+    flex-basis: 29px;
+    width: 29px;
+    height: 29px;
+    font-size: 11px;
+}
+
+.nc-mv-reply-form[hidden] {
+    display: none !important;
+}
+
+.nc-mv-reply-form {
+    margin: 8px 0 10px 42px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.nc-mv-reply-form textarea {
+    width: 100%;
+    min-height: 58px;
+    padding: 9px 12px;
+    box-sizing: border-box;
+    resize: vertical;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 12px;
+    background: var(--paper, #f0f2f5);
+    color: var(--ink, #30263e);
+    font: inherit;
+    font-size: 13px;
+}
+
+.nc-mv-reply-form textarea:focus {
+    outline: 2px solid var(--plum, #8066a5);
+    outline-offset: 1px;
+}
+
+.nc-mv-reply-actions {
+    display: flex;
+    gap: 7px;
+    justify-content: flex-end;
+}
+
+.nc-mv-reply-actions button {
+    padding: 6px 12px;
+    border: 1px solid var(--line, #e7e1ed);
+    border-radius: 8px;
+    background: var(--card, #fff);
+    color: var(--ink, #30263e);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nc-mv-reply-actions .is-primary {
+    background: var(--plum, #7957b9);
+    border-color: var(--plum, #7957b9);
+    color: #fff;
+}
+
+.nc-mv-reply-actions button:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+@media (max-width: 600px) {
+    .nc-mv-replies {
+        margin-left: 10px;
+        padding-left: 7px;
     }
 
-    .nc-mv-nav[hidden] {
-        display: none;
+    .nc-mv-reply-form {
+        margin-left: 0;
     }
+}
 
-    .nc-mv-prev {
-        left: 16px;
-    }
+/* ---------- Responsive, compact nested comment layout ---------- */
+/* First reply level remains visibly indented; deeper levels consume
+   very little additional width so long threads stay readable. */
+.nc-mv-comments,
+.nc-mv-comment,
+.nc-mv-c-body {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
 
-    .nc-mv-next {
-        right: 16px;
-    }
+.nc-mv-replies {
+    margin-left: 14px;
+    padding-left: 9px;
+    max-width: calc(100% - 14px);
+    box-sizing: border-box;
+}
 
-    .nc-mv-counter {
-        position: absolute;
-        top: 22px;
-        left: 50%;
-        z-index: 5;
-        transform: translateX(-50%);
-        padding: 5px 13px;
-        border-radius: 999px;
-        background: rgba(0, 0, 0, .55);
-        font-size: 12px;
-        font-weight: 700;
-    }
+.nc-mv-replies .nc-mv-replies {
+    margin-left: 5px;
+    padding-left: 7px;
+    max-width: calc(100% - 5px);
+}
 
-    .nc-mv-counter[hidden] {
-        display: none;
-    }
+.nc-mv-replies .nc-mv-replies .nc-mv-replies {
+    margin-left: 0;
+    padding-left: 6px;
+}
 
-    .nc-mv-toolbar {
-        position: absolute;
-        left: 50%;
-        bottom: 18px;
-        z-index: 5;
-        transform: translateX(-50%);
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        padding: 5px;
-        border-radius: 999px;
-        background: rgba(0, 0, 0, .55);
-        backdrop-filter: blur(6px);
-    }
+.nc-mv-c-avatar {
+    flex-shrink: 0;
+}
 
-    .nc-mv-tool {
-        min-width: 36px;
-        height: 36px;
-        padding: 0 10px;
-        border: 0;
-        border-radius: 999px;
-        background: transparent;
-        color: #fff;
-        font: inherit;
-        font-size: 13px;
-        font-weight: 700;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-    }
+.nc-mv-c-bubble {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
 
-    .nc-mv-tool:hover {
-        background: rgba(255, 255, 255, .18);
-    }
+.nc-mv-c-text {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
 
-    .nc-mv-zoom-label {
-        min-width: 46px;
-        text-align: center;
-        font-size: 12px;
-        font-weight: 700;
-    }
+.nc-mv-reply-form {
+    width: auto;
+    max-width: 100%;
+    margin: 8px 0 10px;
+    min-width: 0;
+}
 
-    /* ---------- RIGHT: details + comments ---------- */
-    .nc-mv-panel {
-        flex: 0 0 390px;
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-        background: var(--card, #fff);
-        color: var(--ink, #30263e);
-    }
+.nc-mv-reply-form textarea,
+.nc-mv-c-edit,
+.nc-mv-c-edit textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
 
-    .nc-mv-panel-head {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 16px 18px 12px;
-        border-bottom: 1px solid var(--line, #e7e1ed);
-    }
-
-    .nc-mv-who {
-        min-width: 0;
-    }
-
-    .nc-mv-author {
-        display: block;
-        color: inherit;
-        font-weight: 750;
-        font-size: 14px;
-        text-decoration: none;
-        overflow-wrap: anywhere;
-    }
-
-    .nc-mv-author:hover {
-        text-decoration: underline;
-    }
-
-    .nc-mv-meta {
-        display: block;
-        margin-top: 2px;
-        color: var(--muted, #81788f);
-        font-size: 12px;
-        overflow-wrap: anywhere;
-    }
-
-    .nc-mv-scroll {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-
-    .nc-mv-caption {
-        margin: 0;
-        padding: 14px 18px 4px;
-        font-size: 14px;
-        line-height: 1.6;
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-    }
-
-    .nc-mv-caption[hidden] {
-        display: none;
-    }
-
-    .nc-mv-stats {
-        margin: 10px 18px 0;
-        padding: 10px 0 8px;
-        border-top: 1px solid var(--line, #e7e1ed);
-        color: var(--muted, #81788f);
-        font-size: 13px;
-        font-weight: 650;
-    }
-
+@media (max-width: 600px) {
     .nc-mv-comments {
-        padding: 4px 18px 14px;
-    }
-
-    .nc-mv-status {
-        padding: 26px 8px;
-        color: var(--muted, #81788f);
-        text-align: center;
-        font-size: 13px;
+        padding-left: 10px;
+        padding-right: 10px;
     }
 
     .nc-mv-comment {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        padding: 6px 0;
+        gap: 7px;
     }
 
     .nc-mv-c-avatar {
-        flex: 0 0 34px;
-        width: 34px;
-        height: 34px;
-        display: grid;
-        place-items: center;
-        border-radius: 50%;
-        background: var(--plum, #8066a5);
-        color: #fff !important;
-        font-size: 12px;
-        font-weight: 800;
-        text-decoration: none !important;
+        flex-basis: 29px;
+        width: 29px;
+        height: 29px;
+        font-size: 10px;
     }
 
-    .nc-mv-c-body {
-        flex: 1 1 auto;
-        min-width: 0;
+    .nc-mv-reply .nc-mv-c-avatar {
+        flex-basis: 25px;
+        width: 25px;
+        height: 25px;
+        font-size: 9px;
+    }
+
+    .nc-mv-replies {
+        margin-left: 8px;
+        padding-left: 6px;
+        max-width: calc(100% - 8px);
+    }
+
+    .nc-mv-replies .nc-mv-replies {
+        margin-left: 3px;
+        padding-left: 5px;
+        max-width: calc(100% - 3px);
+    }
+
+    .nc-mv-replies .nc-mv-replies .nc-mv-replies {
+        margin-left: 0;
+        padding-left: 5px;
     }
 
     .nc-mv-c-bubble {
-        display: inline-block;
-        max-width: 100%;
-        padding: 8px 12px;
-        border-radius: 18px;
-        background: var(--paper, #f0f2f5);
-        box-sizing: border-box;
-    }
-
-    .nc-mv-c-name {
-        display: block;
-        color: var(--ink, #30263e);
-        font-size: 13px;
-        font-weight: 750;
-        text-decoration: none;
-    }
-
-    .nc-mv-c-name:hover {
-        text-decoration: underline;
+        padding: 7px 9px;
+        border-radius: 14px;
     }
 
     .nc-mv-c-text {
-        margin: 2px 0 0;
-        font-size: 14px;
-        line-height: 1.45;
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-    }
-
-    .nc-mv-c-meta {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 12px;
-        margin: 3px 0 0 12px;
-        font-size: 12px;
-        color: var(--muted, #81788f);
-    }
-
-    .nc-mv-c-action {
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: var(--muted, #81788f);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-    }
-
-    .nc-mv-c-action:hover {
-        text-decoration: underline;
-        color: var(--ink, #30263e);
-    }
-
-    .nc-mv-c-action:disabled {
-        opacity: .5;
-        cursor: default;
-        text-decoration: none;
-    }
-
-    .nc-mv-c-edit {
-        margin-top: 2px;
-    }
-
-    .nc-mv-c-edit textarea {
-        display: block;
-        width: 100%;
-        min-height: 64px;
-        padding: 9px 12px;
-        box-sizing: border-box;
-        border: 1px solid var(--line, #e7e1ed);
-        border-radius: 14px;
-        resize: vertical;
-        background: var(--paper, #f0f2f5);
-        color: var(--ink, #30263e);
-        font: inherit;
-        font-size: 14px;
-    }
-
-    .nc-mv-c-edit textarea:focus {
-        outline: 2px solid var(--plum, #8066a5);
-        outline-offset: 1px;
-    }
-
-    .nc-mv-c-edit-actions {
-        display: flex;
-        gap: 8px;
-        margin-top: 6px;
-    }
-
-    .nc-mv-c-edit-actions button {
-        padding: 6px 12px;
-        border-radius: 8px;
-        font: inherit;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-        border: 1px solid var(--line, #e7e1ed);
-        background: var(--card, #fff);
-        color: var(--ink, #30263e);
-    }
-
-    .nc-mv-c-edit-actions .is-primary {
-        background: var(--plum, #7957b9);
-        border-color: var(--plum, #7957b9);
-        color: #fff;
-    }
-
-    .nc-mv-c-edit-actions button:disabled {
-        opacity: .55;
-        cursor: default;
-    }
-
-    /* composer pinned to the bottom of the panel */
-    .nc-mv-composer {
-        display: flex;
-        align-items: flex-end;
-        gap: 8px;
-        padding: 12px 14px 14px;
-        border-top: 1px solid var(--line, #e7e1ed);
-        background: var(--card, #fff);
-    }
-
-    .nc-mv-composer-box {
-        position: relative;
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-
-    .nc-mv-composer textarea {
-        display: block;
-        width: 100%;
-        min-height: 40px;
-        max-height: 120px;
-        padding: 10px 14px;
-        box-sizing: border-box;
-        resize: none;
-        overflow-y: auto;
-        border: 1px solid transparent;
-        border-radius: 20px;
-        background: var(--paper, #f0f2f5);
-        color: var(--ink, #30263e);
-        font: inherit;
-        font-size: 14px;
+        font-size: 13px;
         line-height: 1.4;
     }
 
-    .nc-mv-composer textarea:focus {
-        outline: none;
-        border-color: var(--plum, #8066a5);
+    .nc-mv-c-meta {
+        gap: 4px 9px;
+        margin-left: 8px;
+        font-size: 11px;
     }
 
-    .nc-mv-composer textarea::placeholder {
-        color: var(--muted, #81788f);
+    .nc-mv-c-action {
+        font-size: 11px;
     }
 
-    .nc-mv-composer-count {
-        position: absolute;
-        right: 12px;
-        bottom: -1px;
-        transform: translateY(100%);
-        font-size: 10px;
-        color: var(--muted, #81788f);
+    .nc-mv-reply-form {
+        margin-left: 0;
+        margin-right: 0;
     }
 
-    .nc-mv-composer-count[hidden] {
-        display: none;
+    .nc-mv-reply-form textarea {
+        min-height: 52px;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    .nc-mv-comments {
+        padding-left: 8px;
+        padding-right: 8px;
     }
 
-    .nc-mv-send {
-        flex: 0 0 40px;
-        width: 40px;
-        height: 40px;
-        display: grid;
-        place-items: center;
-        border: 0;
-        border-radius: 50%;
-        background: var(--plum, #7957b9);
-        color: #fff;
-        cursor: pointer;
-        transition: opacity .15s ease, transform .15s ease;
+    .nc-mv-replies {
+        margin-left: 6px;
+        padding-left: 5px;
     }
 
-    .nc-mv-send svg {
-        width: 18px;
-        height: 18px;
-        fill: currentColor;
+    .nc-mv-replies .nc-mv-replies {
+        margin-left: 2px;
+        padding-left: 4px;
     }
 
-    .nc-mv-send:disabled {
-        opacity: .4;
-        cursor: not-allowed;
+    .nc-mv-c-avatar {
+        flex-basis: 26px;
+        width: 26px;
+        height: 26px;
     }
 
-    .nc-mv-send:not(:disabled):active {
-        transform: scale(.94);
+    .nc-mv-reply .nc-mv-c-avatar {
+        flex-basis: 23px;
+        width: 23px;
+        height: 23px;
     }
+}
 
-    /* ---------- Mobile: photo on top, comments below ---------- */
-    @media (max-width: 900px) {
-        .nc-mv-shell {
-            flex-direction: column;
-        }
+.nc-mv-c-edit { margin-top: 2px; }
+.nc-mv-c-edit textarea {
+    display: block; width: 100%; min-height: 64px; padding: 9px 12px; box-sizing: border-box;
+    border: 1px solid var(--line, #e7e1ed); border-radius: 14px; resize: vertical;
+    background: var(--paper, #f0f2f5); color: var(--ink, #30263e); font: inherit; font-size: 14px;
+}
+.nc-mv-c-edit textarea:focus { outline: 2px solid var(--plum, #8066a5); outline-offset: 1px; }
+.nc-mv-c-edit-actions { display: flex; gap: 8px; margin-top: 6px; }
+.nc-mv-c-edit-actions button {
+    padding: 6px 12px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--line, #e7e1ed); background: var(--card, #fff); color: var(--ink, #30263e);
+}
+.nc-mv-c-edit-actions .is-primary { background: var(--plum, #7957b9); border-color: var(--plum, #7957b9); color: #fff; }
+.nc-mv-c-edit-actions button:disabled { opacity: .55; cursor: default; }
 
-        .nc-mv-stage {
-            flex: 0 0 42%;
-        }
+/* composer pinned to the bottom of the panel */
+.nc-mv-composer {
+    display: flex; align-items: flex-end; gap: 8px;
+    padding: 12px 14px 14px; border-top: 1px solid var(--line, #e7e1ed);
+    background: var(--card, #fff);
+}
+.nc-mv-composer-box { position: relative; flex: 1 1 auto; min-width: 0; }
+.nc-mv-composer textarea {
+    display: block; width: 100%; min-height: 40px; max-height: 120px; padding: 9px 14px;
+    box-sizing: border-box; resize: none; overflow-y: auto;
+    border: 1px solid transparent; border-radius: 20px;
+    background: var(--paper, #f0f2f5); color: var(--ink, #30263e);
+    font: inherit; font-size: 14px; line-height: 1.4;
+}
+.nc-mv-composer textarea:focus { outline: none; border-color: var(--plum, #8066a5); }
+.nc-mv-composer textarea::placeholder { color: var(--muted, #81788f); }
+.nc-mv-composer-count {
+    position: absolute; right: 12px; bottom: -1px; transform: translateY(100%);
+    font-size: 10px; color: var(--muted, #81788f);
+}
+.nc-mv-composer-count[hidden] { display: none; }
+.nc-mv-send {
+    flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: var(--plum, #7957b9); color: #fff; cursor: pointer;
+    transition: opacity .15s ease, transform .15s ease;
+}
+.nc-mv-send svg { width: 18px; height: 18px; fill: currentColor; }
+.nc-mv-send:disabled { opacity: .4; cursor: not-allowed; }
+.nc-mv-send:not(:disabled):active { transform: scale(.94); }
 
-        .nc-mv-panel {
-            flex: 1 1 auto;
-            border-top: 1px solid var(--line, #e7e1ed);
-        }
+/* ---------- Mobile: photo on top, comments below ---------- */
+@media (max-width: 900px) {
+    .nc-mv-shell { flex-direction: column; }
+    .nc-mv-stage { flex: 0 0 42%; }
+    .nc-mv-panel { flex: 1 1 auto; border-top: 1px solid var(--line, #e7e1ed); }
+    .nc-mv-panel-head { padding: 10px 14px 8px; }
+    .nc-mv-caption { padding: 10px 14px 2px; }
+    .nc-mv-stats { margin: 8px 14px 0; }
+    .nc-mv-comments { padding: 2px 14px 10px; }
+    .nc-mv-toolbar { bottom: 8px; transform: translateX(-50%) scale(.9); }
+    .nc-mv-nav { width: 38px; height: 38px; margin-top: -19px; }
+    .nc-mv-close { top: 8px; left: 8px; width: 38px; height: 38px; }
+}
 
-        .nc-mv-panel-head {
-            padding: 10px 14px 8px;
-        }
+@keyframes ncMusicBar { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
 
-        .nc-mv-caption {
-            padding: 10px 14px 2px;
-        }
+/* Music row inside the photo viewer */
+.nc-mv-music {
+    display: flex; align-items: center; gap: 10px;
+    margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--line, #e7e1ed);
+    font-size: 13px; font-weight: 700;
+}
+.nc-mv-music[hidden] { display: none; }
+.nc-mv-music-btn {
+    flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
+    border: 0; border-radius: 50%; background: var(--plum, #7957b9); color: #fff; cursor: pointer; font-size: 12px;
+}
+.nc-mv-music-btn:focus-visible { outline: 3px solid #a993df; outline-offset: 2px; }
+.nc-mv-music-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        .nc-mv-stats {
-            margin: 8px 14px 0;
-        }
+/* Video displayed inside the media viewer */
+.nc-mv-video {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+}
 
-        .nc-mv-comments {
-            padding: 2px 14px 10px;
-        }
+.nc-mv-video[hidden] {
+    display: none !important;
+}
 
-        .nc-mv-toolbar {
-            bottom: 8px;
-            transform: translateX(-50%) scale(.9);
-        }
+.nc-mv-img[hidden] {
+    display: none !important;
+}
 
-        .nc-mv-nav {
-            width: 38px;
-            height: 38px;
-            margin-top: -19px;
-        }
 
-        .nc-mv-close {
-            top: 8px;
-            left: 8px;
-            width: 38px;
-            height: 38px;
-        }
+/* Dynamic right-side scrolling for long conversations */
+.nc-mv-panel {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+}
+.nc-mv-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+    height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(125, 105, 155, .65) transparent;
+}
+.nc-mv-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+.nc-mv-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.nc-mv-scroll::-webkit-scrollbar-thumb {
+    background: rgba(125, 105, 155, .55);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+}
+.nc-mv-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(125, 105, 155, .85);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+.nc-mv-comments,
+.nc-mv-comment,
+.nc-mv-c-body,
+.nc-mv-c-bubble {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+@media (max-width: 900px) {
+    .nc-mv-panel {
+        height: auto;
+        flex: 1 1 0%;
     }
+    .nc-mv-scroll {
+        height: 0;
+        min-height: 0;
+    }
+}
 
-    /** End photo viewer **/
+
+/* Stable nested-thread layout: show hierarchy without cumulative indentation. */
+.nc-mv-comments,
+.nc-mv-comment,
+.nc-mv-c-body,
+.nc-mv-c-meta,
+.nc-mv-reply-form {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.nc-mv-replies {
+    margin: 3px 0 8px 14px;
+    padding: 0 0 0 9px;
+    border-left: 2px solid var(--line, #e7e1ed);
+    max-width: calc(100% - 14px);
+    min-width: 0;
+}
+.nc-mv-replies .nc-mv-replies {
+    margin-left: 0;
+    padding-left: 8px;
+    max-width: 100%;
+    border-left-width: 1px;
+}
+.nc-mv-replies .nc-mv-replies .nc-mv-replies,
+.nc-mv-replies .nc-mv-replies .nc-mv-replies .nc-mv-replies,
+.nc-mv-replies .nc-mv-replies .nc-mv-replies .nc-mv-replies .nc-mv-replies {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    max-width: 100%;
+}
+.nc-mv-comment { gap: 8px; }
+.nc-mv-c-avatar { flex-shrink: 0; }
+.nc-mv-reply .nc-mv-c-avatar { flex-basis: 27px; width: 27px; height: 27px; }
+.nc-mv-c-bubble {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+.nc-mv-c-text { overflow-wrap: anywhere; word-break: break-word; }
+.nc-mv-c-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.nc-mv-c-action { flex: 0 0 auto; white-space: nowrap; }
+.nc-mv-reply-form,
+.nc-mv-reply-form textarea { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 600px) {
+    .nc-mv-replies { margin-left: 9px; padding-left: 7px; max-width: calc(100% - 9px); }
+    .nc-mv-replies .nc-mv-replies { margin-left: 0; padding-left: 6px; }
+    .nc-mv-replies .nc-mv-replies .nc-mv-replies,
+    .nc-mv-replies .nc-mv-replies .nc-mv-replies .nc-mv-replies { margin-left: 0; padding-left: 0; border-left: 0; }
+    .nc-mv-comment { gap: 7px; }
+    .nc-mv-c-meta { gap: 4px 8px; }
+}
+
+
+/* Collapsible reply branches: keep the comment column stable at every depth. */
+.nc-mv-replies[hidden] { display: none !important; }
+.nc-mv-replies {
+    margin: 7px 0 4px 12px !important;
+    padding: 0 0 0 9px !important;
+    border-left: 1px solid var(--line, #e7e1ed);
+    min-width: 0;
+    max-width: calc(100% - 12px);
+}
+.nc-mv-replies .nc-mv-replies {
+    margin-left: 8px !important;
+    padding-left: 7px !important;
+}
+.nc-mv-view-replies {
+    display: inline-flex;
+    margin: 4px 0 2px 12px;
+    font-weight: 750;
+}
+.nc-mv-comment, .nc-mv-c-body, .nc-mv-c-bubble { min-width: 0; }
+.nc-mv-c-bubble { max-width: 100%; overflow-wrap: anywhere; }
+
+
+/* Progressive comment loading and Facebook-like compact thread rhythm. */
+.nc-mv-load-more {
+    display: block; width: 100%; margin: 12px 0 6px; padding: 10px 12px;
+    border: 1px solid var(--line, #e7e1ed); border-radius: 10px;
+    background: var(--paper, #f5f1f8); color: var(--plum, #6e4bd1);
+    font: inherit; font-size: 12px; font-weight: 750; cursor: pointer;
+}
+.nc-mv-load-more:hover { filter: brightness(.97); }
+.nc-mv-comment-summary { padding: 4px 0 10px; color: var(--muted, #81788f); font-size: 11px; text-align: center; }
+.nc-mv-replies { margin: 3px 0 6px 16px !important; padding-left: 9px !important; border-left: 1px solid var(--line, #e7e1ed); }
+.nc-mv-reply { padding-top: 4px; padding-bottom: 4px; }
+
+
+.nc-mv-text-collapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.nc-mv-text-expanded { display: block; overflow: visible; }
+.nc-mv-text-toggle { display: inline-block; margin: 3px 0 0 2px; padding: 0; border: 0; background: transparent; color: var(--muted, #81788f); font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
 </style>
-<!-- Facebook-style photo viewer with inline comments --><dialog id="ncMediaViewer" class="nc-mv" aria-label="Photo viewer">
+
+<!-- Facebook-style photo viewer with inline comments -->
+<dialog id="ncMediaViewer" class="nc-mv" aria-label="Photo viewer">
     <div class="nc-mv-shell">
         <div class="nc-mv-stage" id="ncMvStage">
             <button type="button" class="nc-mv-close" id="ncMvClose" aria-label="Close photo viewer">&times;</button>
@@ -593,6 +700,7 @@
             <button type="button" class="nc-mv-nav nc-mv-prev" id="ncMvPrev" aria-label="Previous photo">&#8249;</button>
             <button type="button" class="nc-mv-nav nc-mv-next" id="ncMvNext" aria-label="Next photo">&#8250;</button>
             <img class="nc-mv-img is-loading" id="ncMvImg" alt="" draggable="false">
+            <video class="nc-mv-video" id="ncMvVideo" controls playsinline preload="metadata" hidden></video>
             <div class="nc-mv-spinner" id="ncMvSpinner" hidden></div>
             <div class="nc-mv-toolbar" role="toolbar" aria-label="Photo tools">
                 <button type="button" class="nc-mv-tool" id="ncMvZoomOut" aria-label="Zoom out">&minus;</button>
@@ -602,6 +710,7 @@
                 <a class="nc-mv-tool" id="ncMvOriginal" href="#" target="_blank" rel="noopener noreferrer">&#8599; Original</a>
             </div>
         </div>
+
         <aside class="nc-mv-panel" aria-label="Post details and comments">
             <div class="nc-mv-panel-head">
                 <a class="nc-profile-link nc-feed-avatar-link" id="ncMvAvatarLink" href="#" aria-label="View profile" title="View profile">
@@ -612,608 +721,965 @@
                     <span class="nc-mv-meta" id="ncMvMeta"></span>
                 </div>
             </div>
+
+            <div class="nc-mv-music" id="ncMvMusic" hidden>
+                <button type="button" class="nc-mv-music-btn" id="ncMvMusicBtn" aria-label="Play music"><span id="ncMvMusicIcon" aria-hidden="true">&#9654;</span></button>
+                <span class="nc-mv-music-title" id="ncMvMusicTitle"></span>
+            </div>
+
             <div class="nc-mv-scroll" id="ncMvScroll">
                 <p class="nc-mv-caption" id="ncMvCaption" hidden></p>
                 <div class="nc-mv-stats" id="ncMvStats">0 comments</div>
                 <div class="nc-mv-comments" id="ncMvCommentList" aria-live="polite"></div>
             </div>
+
             <form class="nc-mv-composer" id="ncMvForm" autocomplete="off">
                 <div class="nc-mv-composer-box">
                     <textarea id="ncMvInput" rows="1" maxlength="1000" placeholder="Write a comment..." aria-label="Write a comment"></textarea>
                     <span class="nc-mv-composer-count" id="ncMvCount" hidden>0/1000</span>
                 </div>
                 <button type="submit" class="nc-mv-send" id="ncMvSend" aria-label="Post comment" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
-                    </svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
                 </button>
             </form>
         </aside>
     </div>
 </dialog>
+
 <script>
-    (() => {
-        "use strict";
-        if (window.ncPhotoViewerInit) return;
-        const dlg = document.getElementById("ncMediaViewer");
-        if (!dlg) return;
-        window.ncPhotoViewerInit = true;
-        const $ = id => document.getElementById(id);
-        const stage = $("ncMvStage"),
-            img = $("ncMvImg"),
-            spinner = $("ncMvSpinner"),
-            counter = $("ncMvCounter"),
-            prevBtn = $("ncMvPrev"),
-            nextBtn = $("ncMvNext"),
-            zoomLabel = $("ncMvZoomLabel"),
-            originalLink = $("ncMvOriginal"),
-            avatar = $("ncMvAvatar"),
-            avatarLink = $("ncMvAvatarLink"),
-            authorEl = $("ncMvAuthor"),
-            metaEl = $("ncMvMeta"),
-            captionEl = $("ncMvCaption"),
-            scrollBox = $("ncMvScroll"),
-            statsEl = $("ncMvStats"),
-            listEl = $("ncMvCommentList"),
-            form = $("ncMvForm"),
-            input = $("ncMvInput"),
-            sendBtn = $("ncMvSend"),
-            countEl = $("ncMvCount");
-        const MIN_ZOOM = 1,
-            MAX_ZOOM = 5,
-            MAX_COMMENT = 1000;
-        const pageSource = document.querySelector(".nc-profile-page") ? "profile" : "home";
-        let items = [],
-            index = 0,
-            scale = 1,
-            tx = 0,
-            ty = 0,
-            drag = null;
-        let comments = [],
-            currentUserId = null,
-            activePostId = null,
-            loadToken = 0;
-        const clean = text => (text || "").replace(/\s+/g, " ").trim();
-        const toast = message => {
-            if (typeof window.nodigo_circlesToast === "function") window.nodigo_circlesToast(message);
-            else console.log(message);
-        };
+(() => {
+    "use strict";
+    if (window.ncPhotoViewerInit) return;
+    const dlg = document.getElementById("ncMediaViewer");
+    if (!dlg) return;
+    window.ncPhotoViewerInit = true;
 
-        function make(tag, className, text) {
-            const node = document.createElement(tag);
-            if (className) node.className = className;
-            if (text != null) node.textContent = text;
-            return node;
+    const $ = id => document.getElementById(id);
+    const stage = $("ncMvStage"),img = $("ncMvImg"), viewerVideo = $("ncMvVideo"), spinner = $("ncMvSpinner"),
+        counter = $("ncMvCounter"), prevBtn = $("ncMvPrev"), nextBtn = $("ncMvNext"),
+        zoomLabel = $("ncMvZoomLabel"), originalLink = $("ncMvOriginal"),
+        avatar = $("ncMvAvatar"), avatarLink = $("ncMvAvatarLink"),
+        authorEl = $("ncMvAuthor"), metaEl = $("ncMvMeta"), captionEl = $("ncMvCaption"),
+        scrollBox = $("ncMvScroll"), statsEl = $("ncMvStats"), listEl = $("ncMvCommentList"),
+        form = $("ncMvForm"), input = $("ncMvInput"), sendBtn = $("ncMvSend"), countEl = $("ncMvCount"),
+        musicRow = $("ncMvMusic"), musicBtn = $("ncMvMusicBtn"), musicIcon = $("ncMvMusicIcon"), musicTitle = $("ncMvMusicTitle");
+    let musicChip = null;   // the post's own music chip: the viewer controls the same audio
+
+    const MIN_ZOOM = 1, MAX_ZOOM = 5, MAX_COMMENT = 1000, COMMENT_PAGE_SIZE = 6;
+    const pageSource = document.querySelector(".nc-profile-page") ? "profile" : "home";
+
+    let items = [], index = 0, scale = 1, tx = 0, ty = 0, drag = null;
+    let comments = [], currentUserId = null, activePostId = null, loadToken = 0;
+    let nextRootOffset = 0, totalRootCount = 0, totalCommentCount = 0;
+    let hasMoreRootComments = false, loadingMoreComments = false;
+
+    const clean = text => (text || "").replace(/\s+/g, " ").trim();
+    const toast = message => {
+        if (typeof window.nodigo_circlesToast === "function") window.nodigo_circlesToast(message);
+        else console.log(message);
+    };
+    function make(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+    }
+
+    /* =========================================================
+       PHOTO: collect, zoom, pan
+       ========================================================= */
+    // Only the photos that belong to the SAME post as the clicked photo.
+    // (Never the whole feed: next/previous must not jump into other people's posts.)
+    function collect(mediaEl) {
+        const post = mediaEl.closest(".post, .nc-profile-post");
+
+        if (!post) {
+            items = [];
+            return;
         }
-        /* =========================================================
-           PHOTO: collect, zoom, pan
-           ========================================================= */
-        // Only the photos that belong to the SAME post as the clicked photo.
-        // (Never the whole feed: next/previous must not jump into other people's posts.)
-        function collect(imgEl) {
-            const post = imgEl.closest(".post, .nc-profile-post");
-            if (!post) {
-                items = [];
-                return;
+
+        // Collect both photos and videos belonging to this post.
+        const mediaElements = [
+            ...post.querySelectorAll(
+                ".nc-post-media a > img, .nc-post-media video"
+            )
+        ];
+
+        items = mediaElements.map(el => {
+            const isVideo = el.tagName.toLowerCase() === "video";
+
+            let src = "";
+
+            if (isVideo) {
+                const source = el.querySelector("source");
+                src = el.currentSrc || (source && source.src) || el.src;
+            } else {
+                src = el.currentSrc || el.src;
             }
-            items = [...post.querySelectorAll(".nc-post-media a > img")].map(el => ({
+
+            return {
                 el,
-                src: el.currentSrc || el.src,
-                post
-            }));
+                src,
+                post,
+                type: isVideo ? "video" : "image"
+            };
+        }).filter(item => item.src);
+    }
+
+    function applyTransform(animate) {
+        img.style.transition = animate ? "transform .18s ease" : "none";
+        img.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+        stage.classList.toggle("is-zoomed", scale > 1);
+        zoomLabel.textContent = Math.round(scale * 100) + "%";
+    }
+
+    function clampPan() {
+        if (scale <= 1) { tx = 0; ty = 0; return; }
+        const maxX = Math.max(0, (img.offsetWidth * scale - stage.clientWidth) / 2);
+        const maxY = Math.max(0, (img.offsetHeight * scale - stage.clientHeight) / 2);
+        tx = Math.min(maxX, Math.max(-maxX, tx));
+        ty = Math.min(maxY, Math.max(-maxY, ty));
+    }
+
+    function setZoom(next, clientX, clientY) {
+        next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
+        if (next === scale) return;
+        if (clientX != null) {
+            const rect = stage.getBoundingClientRect();
+            const px = clientX - (rect.left + rect.width / 2);
+            const py = clientY - (rect.top + rect.height / 2);
+            const ratio = next / scale;
+            tx = px - (px - tx) * ratio;
+            ty = py - (py - ty) * ratio;
+        } else {
+            tx *= next / scale;
+            ty *= next / scale;
+        }
+        scale = next;
+        clampPan();
+        applyTransform(true);
+    }
+
+    function resetZoom() { scale = 1; tx = 0; ty = 0; applyTransform(true); }
+
+    /* =========================================================
+       POST DETAILS (right panel header)
+       ========================================================= */
+    // Music of the post being viewed (same audio element as the chip in the feed).
+    function syncMusicRow(post) {
+        musicChip = post.querySelector("[data-nc-music]");
+        const audio = musicChip && musicChip.querySelector("audio");
+        musicRow.hidden = !audio;
+        if (!audio) return;
+        musicTitle.textContent = clean(musicChip.querySelector(".nc-music-title").textContent).replace(/^\u266B\s*/, "");
+        musicIcon.innerHTML = audio.paused ? "&#9654;" : "&#10073;&#10073;";
+    }
+    musicBtn.addEventListener("click", () => {
+        const toggle = musicChip && musicChip.querySelector(".nc-music-toggle");
+        if (toggle) toggle.click();       // reuses the feed's play / pause logic
+    });
+    document.addEventListener("play", syncMusicIcon, true);
+    document.addEventListener("pause", syncMusicIcon, true);
+    function syncMusicIcon(event) {
+        const audio = musicChip && musicChip.querySelector("audio");
+        if (audio && event.target === audio) musicIcon.innerHTML = audio.paused ? "&#9654;" : "&#10073;&#10073;";
+    }
+
+    function renderInfo(post) {
+        syncMusicRow(post);
+        const isShare = post.dataset.feedKind === "share";
+        let nameLink, metaText, captionNode;
+        if (isShare) {
+            const line = post.querySelector(".nc-original-author-line");
+            nameLink = line && line.querySelector("strong a");
+            metaText = clean(line && line.querySelector("small") && line.querySelector("small").textContent);
+            captionNode = post.querySelector(".nc-original-post .post-copy");
+        } else {
+            nameLink = post.querySelector(".post-author");
+            metaText = clean(post.querySelector(".post-time") && post.querySelector(".post-time").textContent);
+            captionNode = post.querySelector(":scope > .post-copy");
+        }
+        // Feed cards may be wrapped differently for profile posts, reposts,
+        // and media opened from a nested gallery. Resolve the actual author
+        // link from the card before using any generic fallback.
+        if (!nameLink) {
+            nameLink = post.querySelector(
+                ".post-person .post-author, .post-author-line .post-author, " +
+                ".nc-original-author-line strong a, .post-person a, .post-author-line a"
+            );
+        }
+        const authorAvatarLink = post.querySelector(
+            ".post-person a.nc-profile-link, .post-author-line a.nc-profile-link, " +
+            "a[aria-label*='View'][title*='profile']"
+        );
+        const dataAuthor = clean(post.dataset.authorName || post.dataset.displayName || "");
+        const name = clean(nameLink && nameLink.textContent) || dataAuthor ||
+            clean(authorAvatarLink && authorAvatarLink.getAttribute("aria-label").replace(/^View\s+|['’]s profile$/g, "")) ||
+            clean(authorAvatarLink && authorAvatarLink.getAttribute("title")) || "User";
+        const href = (nameLink && nameLink.href) || (authorAvatarLink && authorAvatarLink.href) || "#";
+        authorEl.textContent = name;
+        authorEl.href = href;
+        avatar.textContent = name.charAt(0).toUpperCase();
+        avatarLink.href = href;
+        metaEl.textContent = metaText;
+        const caption = captionNode ? captionNode.textContent.trim() : "";
+        captionEl.textContent = caption;
+        captionEl.hidden = !caption;
+    }
+
+    /* =========================================================
+       COMMENTS (same endpoints as the comments dialog)
+       ========================================================= */
+    async function api(url, options = {}) {
+        const response = await fetch(url, { credentials: "same-origin", ...options });
+        let result = {};
+        try { result = await response.json(); }
+        catch (error) { throw new Error("The server returned an invalid response."); }
+        if (!response.ok || result.success === false) {
+            throw new Error(result.message || "Something went wrong. Please try again.");
+        }
+        return result;
+    }
+
+    function relativeTime(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const seconds = Math.round((Date.now() - date.getTime()) / 1000);
+        if (seconds < 45) return "Just now";
+        if (seconds < 3600) return Math.max(1, Math.round(seconds / 60)) + "m";
+        if (seconds < 86400) return Math.round(seconds / 3600) + "h";
+        if (seconds < 604800) return Math.round(seconds / 86400) + "d";
+        return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" }).format(date);
+    }
+    function fullDate(value) {
+        const date = new Date(value);
+        if (!value || Number.isNaN(date.getTime())) return "";
+        return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(date);
+    }
+    const initials = name => clean(name).split(" ").slice(0, 2).map(w => w.charAt(0)).join("").toUpperCase() || "U";
+
+    function updateCounts() {
+        const n = totalCommentCount || comments.length;
+        statsEl.textContent = n + (n === 1 ? " comment" : " comments");
+        if (!activePostId) return;
+        const id = CSS.escape(String(activePostId));
+        document.querySelectorAll(
+            '.post[data-post-id="' + id + '"] .nc-comment-count, .nc-profile-post[data-post-id="' + id + '"] .nc-comment-count'
+        ).forEach(node => { node.textContent = String(n); });
+    }
+
+    function setStatus(message) {
+        listEl.replaceChildren(make("div", "nc-mv-status", message));
+    }
+
+    // Build each comment with its own actions and recursively nested children.
+    // This supports replies to replies at any depth.
+    function buildComment(c, children = [], depth = 0) {
+        const row = make("article", "nc-mv-comment");
+        row.dataset.commentId = String(c.id);
+        row.dataset.depth = String(depth);
+
+        if (depth > 0) {
+            row.classList.add("nc-mv-reply");
         }
 
-        function applyTransform(animate) {
-            img.style.transition = animate ? "transform .18s ease" : "none";
-            img.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
-            stage.classList.toggle("is-zoomed", scale > 1);
-            zoomLabel.textContent = Math.round(scale * 100) + "%";
+        const av = make(
+            "a",
+            "nc-mv-c-avatar",
+            initials(c.display_name || c.username)
+        );
+
+        av.href = c.profile_url || "#";
+        av.setAttribute(
+            "aria-label",
+            "View " + (c.display_name || c.username || "user") + "'s profile"
+        );
+
+        const body = make("div", "nc-mv-c-body");
+        const bubble = make("div", "nc-mv-c-bubble");
+
+        const name = make(
+            "a",
+            "nc-mv-c-name",
+            c.display_name || c.username || "User"
+        );
+
+        name.href = c.profile_url || "#";
+
+        const commentText = make("p", "nc-mv-c-text", c.content || "");
+        bubble.append(name, commentText);
+        if ((c.content || "").length > 220) {
+            commentText.classList.add("nc-mv-text-collapsed");
+            const moreText = make("button", "nc-mv-text-toggle", "See more");
+            moreText.type = "button";
+            moreText.dataset.action = "expand-text";
+            bubble.appendChild(moreText);
         }
 
-        function clampPan() {
-            if (scale <= 1) {
-                tx = 0;
-                ty = 0;
-                return;
+        const meta = make("div", "nc-mv-c-meta");
+
+        const time = make("span", "", relativeTime(c.created_at));
+        time.title = fullDate(c.created_at);
+        meta.append(time);
+
+        if (c.is_edited) {
+            meta.append(make("span", "", "Edited"));
+        }
+
+        // Every comment, including a reply, can receive another reply.
+        const reply = make("button", "nc-mv-c-action", "Reply");
+        reply.type = "button";
+        reply.dataset.action = "reply";
+        meta.append(reply);
+
+        // The author can edit or delete their own comment or reply.
+        if (
+            currentUserId !== null &&
+            String(c.user_id) === String(currentUserId)
+        ) {
+            const edit = make("button", "nc-mv-c-action", "Edit");
+            edit.type = "button";
+            edit.dataset.action = "edit";
+
+            const del = make("button", "nc-mv-c-action", "Delete");
+            del.type = "button";
+            del.dataset.action = "delete";
+
+            meta.append(edit, del);
+        }
+
+        body.append(bubble, meta);
+
+        // Every comment gets its own reply composer, including nested replies.
+        // This mirrors the Comments Modal and always targets this comment ID.
+        const replyForm = make("form", "nc-mv-reply-form");
+        replyForm.dataset.parentId = String(c.id);
+        replyForm.hidden = true;
+
+        const textarea = make("textarea");
+        textarea.rows = 2;
+        textarea.maxLength = MAX_COMMENT;
+        textarea.placeholder = "Reply to " + (c.display_name || c.username || "this comment") + "...";
+        textarea.setAttribute("aria-label", "Write a reply");
+        textarea.required = true;
+
+        const actions = make("div", "nc-mv-reply-actions");
+        const cancel = make("button", "", "Cancel");
+        cancel.type = "button";
+        cancel.dataset.action = "cancel-reply";
+
+        const submit = make("button", "is-primary", "Reply");
+        submit.type = "submit";
+
+        actions.append(cancel, submit);
+        replyForm.append(textarea, actions);
+        body.appendChild(replyForm);
+
+        row.append(av, body);
+
+        // Replies are collapsed by default to prevent deep threads from
+        // squeezing the available width. Users can expand each branch.
+        if (children.length) {
+            const toggle = make("button", "nc-mv-c-action nc-mv-view-replies",
+                "View " + children.length + (children.length === 1 ? " reply" : " replies"));
+            toggle.type = "button";
+            toggle.dataset.action = "toggle-replies";
+            toggle.setAttribute("aria-expanded", "false");
+            body.appendChild(toggle);
+
+            const replyContainer = make("div", "nc-mv-replies");
+            const expandByDefault = depth < 2;
+            replyContainer.hidden = !expandByDefault;
+            // Show the first two reply levels like Facebook. Deeper branches
+            // stay deferred until opened, avoiding a huge initial DOM tree.
+            replyContainer._ncChildren = children;
+            replyContainer.dataset.rendered = expandByDefault ? "true" : "false";
+            if (expandByDefault) {
+                children.forEach(child => replyContainer.appendChild(
+                    buildComment(child, child.children || [], depth + 1)
+                ));
             }
-            const maxX = Math.max(0, (img.offsetWidth * scale - stage.clientWidth) / 2);
-            const maxY = Math.max(0, (img.offsetHeight * scale - stage.clientHeight) / 2);
-            tx = Math.min(maxX, Math.max(-maxX, tx));
-            ty = Math.min(maxY, Math.max(-maxY, ty));
+            body.appendChild(replyContainer);
+            toggle.textContent = expandByDefault ? "Hide replies" :
+                "View " + children.length + (children.length === 1 ? " reply" : " replies");
+            toggle.setAttribute("aria-expanded", String(expandByDefault));
         }
 
-        function setZoom(next, clientX, clientY) {
-            next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
-            if (next === scale) return;
-            if (clientX != null) {
-                const rect = stage.getBoundingClientRect();
-                const px = clientX - (rect.left + rect.width / 2);
-                const py = clientY - (rect.top + rect.height / 2);
-                const ratio = next / scale;
-                tx = px - (px - tx) * ratio;
-                ty = py - (py - ty) * ratio;
-            } else {
-                tx *= next / scale;
-                ty *= next / scale;
-            }
-            scale = next;
-            clampPan();
-            applyTransform(true);
+        return row;
+    }
+
+    function renderComments() {
+        updateCounts();
+
+        if (!comments.length) {
+            setStatus("No comments yet. Be the first to leave a note!");
+            return;
         }
 
-        function resetZoom() {
-            scale = 1;
-            tx = 0;
-            ty = 0;
-            applyTransform(true);
-        }
-        /* =========================================================
-           POST DETAILS (right panel header)
-           ========================================================= */
-        function renderInfo(post) {
-            const isShare = post.dataset.feedKind === "share";
-            let nameLink, metaText, captionNode;
-            if (isShare) {
-                const line = post.querySelector(".nc-original-author-line");
-                nameLink = line && line.querySelector("strong a");
-                metaText = clean(line && line.querySelector("small") && line.querySelector("small").textContent);
-                captionNode = post.querySelector(".nc-original-post .post-copy");
-            } else {
-                nameLink = post.querySelector(".post-author");
-                metaText = clean(post.querySelector(".post-time") && post.querySelector(".post-time").textContent);
-                captionNode = post.querySelector(":scope > .post-copy");
-            }
-            const name = clean(nameLink && nameLink.textContent) || "Nodigo member";
-            const href = (nameLink && nameLink.href) || "#";
-            authorEl.textContent = name;
-            authorEl.href = href;
-            avatar.textContent = name.charAt(0).toUpperCase();
-            avatarLink.href = href;
-            metaEl.textContent = metaText;
-            const caption = captionNode ? captionNode.textContent.trim() : "";
-            captionEl.textContent = caption;
-            captionEl.hidden = !caption;
-        }
-        /* =========================================================
-           COMMENTS (same endpoints as the comments dialog)
-           ========================================================= */
-        async function api(url, options = {}) {
-            const response = await fetch(url, {
-                credentials: "same-origin",
-                ...options
+        // The endpoint returns a flat array. Rebuild it as a tree using each
+        // row's parent_comment_id, preserving all nesting levels.
+        const commentMap = new Map();
+        comments.forEach(comment => {
+            commentMap.set(String(comment.id), {
+                ...comment,
+                children: []
             });
-            let result = {};
-            try {
-                result = await response.json();
-            } catch (error) {
-                throw new Error("The server returned an invalid response.");
-            }
-            if (!response.ok || result.success === false) {
-                throw new Error(result.message || "Something went wrong. Please try again.");
-            }
-            return result;
-        }
-
-        function relativeTime(value) {
-            if (!value) return "";
-            const date = new Date(value);
-            if (Number.isNaN(date.getTime())) return "";
-            const seconds = Math.round((Date.now() - date.getTime()) / 1000);
-            if (seconds < 45) return "Just now";
-            if (seconds < 3600) return Math.max(1, Math.round(seconds / 60)) + "m";
-            if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-            if (seconds < 604800) return Math.round(seconds / 86400) + "d";
-            return new Intl.DateTimeFormat("en-PH", {
-                timeZone: "Asia/Manila",
-                dateStyle: "medium"
-            }).format(date);
-        }
-
-        function fullDate(value) {
-            const date = new Date(value);
-            if (!value || Number.isNaN(date.getTime())) return "";
-            return new Intl.DateTimeFormat("en-PH", {
-                timeZone: "Asia/Manila",
-                dateStyle: "medium",
-                timeStyle: "short"
-            }).format(date);
-        }
-        const initials = name => clean(name).split(" ").slice(0, 2).map(w => w.charAt(0)).join("").toUpperCase() || "U";
-
-        function updateCounts() {
-            const n = comments.length;
-            statsEl.textContent = n + (n === 1 ? " comment" : " comments");
-            if (!activePostId) return;
-            const id = CSS.escape(String(activePostId));
-            document.querySelectorAll('.post[data-post-id="' + id + '"] .nc-comment-count, .nc-profile-post[data-post-id="' + id + '"] .nc-comment-count').forEach(node => {
-                node.textContent = String(n);
-            });
-        }
-
-        function setStatus(message) {
-            listEl.replaceChildren(make("div", "nc-mv-status", message));
-        }
-
-        function buildComment(c) {
-            const row = make("article", "nc-mv-comment");
-            row.dataset.commentId = String(c.id);
-            const av = make("a", "nc-mv-c-avatar", initials(c.display_name || c.username));
-            av.href = c.profile_url || "#";
-            av.setAttribute("aria-label", "View " + (c.display_name || c.username || "user") + "'s profile");
-            const body = make("div", "nc-mv-c-body");
-            const bubble = make("div", "nc-mv-c-bubble");
-            const name = make("a", "nc-mv-c-name", c.display_name || c.username || "User");
-            name.href = c.profile_url || "#";
-            bubble.append(name, make("p", "nc-mv-c-text", c.content || ""));
-            const meta = make("div", "nc-mv-c-meta");
-            const time = make("span", "", relativeTime(c.created_at));
-            time.title = fullDate(c.created_at);
-            meta.append(time);
-            if (c.is_edited) meta.append(make("span", "", "Edited"));
-            if (currentUserId !== null && String(c.user_id) === String(currentUserId)) {
-                const edit = make("button", "nc-mv-c-action", "Edit");
-                edit.type = "button";
-                edit.dataset.action = "edit";
-                const del = make("button", "nc-mv-c-action", "Delete");
-                del.type = "button";
-                del.dataset.action = "delete";
-                meta.append(edit, del);
-            }
-            body.append(bubble, meta);
-            row.append(av, body);
-            return row;
-        }
-
-        function renderComments() {
-            updateCounts();
-            if (!comments.length) {
-                setStatus("No comments yet. Be the first to leave a note!");
-                return;
-            }
-            const fragment = document.createDocumentFragment();
-            comments.forEach(c => fragment.appendChild(buildComment(c)));
-            listEl.replaceChildren(fragment);
-        }
-        async function loadComments(postId) {
-            const token = ++loadToken;
-            activePostId = postId ? String(postId) : null;
-            comments = [];
-            currentUserId = null;
-            statsEl.textContent = "Comments";
-            if (!activePostId) {
-                setStatus("Comments are not available for this post.");
-                input.disabled = true;
-                sendBtn.disabled = true;
-                return;
-            }
-            input.disabled = false;
-            syncSend();
-            setStatus("Loading comments...");
-            try {
-                const result = await api("/nc/posts/" + encodeURIComponent(activePostId) + "/comments");
-                if (token !== loadToken) return; // user already moved to another photo
-                comments = Array.isArray(result.comments) ? result.comments : [];
-                currentUserId = result.current_user_id ?? null;
-                renderComments();
-            } catch (error) {
-                if (token !== loadToken) return;
-                setStatus(error.message);
-            }
-        }
-
-        function syncSend() {
-            const length = input.value.length;
-            sendBtn.disabled = input.disabled || !input.value.trim();
-            countEl.hidden = length < 900;
-            countEl.textContent = length + "/" + MAX_COMMENT;
-        }
-
-        function autoGrow() {
-            input.style.height = "auto";
-            input.style.height = Math.min(input.scrollHeight, 120) + "px";
-        }
-        input.addEventListener("input", () => {
-            autoGrow();
-            syncSend();
         });
-        input.addEventListener("keydown", event => {
-            if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-                event.preventDefault();
-                if (!sendBtn.disabled) form.requestSubmit();
+
+        const rootComments = [];
+
+        comments.forEach(comment => {
+            const node = commentMap.get(String(comment.id));
+            const parentId = comment.parent_comment_id;
+            const parent = parentId == null
+                ? null
+                : commentMap.get(String(parentId));
+
+            if (parent && parent !== node) {
+                parent.children.push(node);
+            } else {
+                // Keep an orphan visible if its parent is missing in the
+                // response, rather than silently dropping the comment.
+                rootComments.push(node);
             }
         });
-        form.addEventListener("submit", async event => {
+
+        const fragment = document.createDocumentFragment();
+        rootComments.forEach(comment => {
+            fragment.appendChild(buildComment(comment, comment.children, 0));
+        });
+
+        if (hasMoreRootComments) {
+            const more = make("button", "nc-mv-load-more",
+                loadingMoreComments ? "Loading more comments..." : "View more comments");
+            more.type = "button";
+            more.dataset.action = "show-more-comments";
+            more.disabled = loadingMoreComments;
+            fragment.appendChild(more);
+        }
+
+        const summary = make("div", "nc-mv-comment-summary",
+            `Showing ${rootComments.length} of ${totalRootCount} top-level comments · ${totalCommentCount} total comments`);
+        fragment.appendChild(summary);
+        listEl.replaceChildren(fragment);
+    }
+
+    async function loadComments(postId) {
+        const token = ++loadToken;
+        activePostId = postId ? String(postId) : null;
+        comments = [];
+        currentUserId = null;
+        nextRootOffset = 0;
+        totalRootCount = 0;
+        totalCommentCount = 0;
+        hasMoreRootComments = false;
+        loadingMoreComments = false;
+        statsEl.textContent = "Comments";
+        if (!activePostId) {
+            setStatus("Comments are not available for this post.");
+            input.disabled = true; sendBtn.disabled = true;
+            return;
+        }
+        input.disabled = false;
+        syncSend();
+        setStatus("Loading comments...");
+        try {
+            const result = await api("/nc/posts/" + encodeURIComponent(activePostId) +
+                "/comments?limit=" + COMMENT_PAGE_SIZE + "&offset=0");
+            if (token !== loadToken) return;
+            comments = Array.isArray(result.comments) ? result.comments : [];
+            currentUserId = result.current_user_id ?? null;
+            totalRootCount = Number(result.root_count || 0);
+            totalCommentCount = Number(result.count || 0);
+            nextRootOffset = Number(result.next_offset || comments.filter(c => c.parent_comment_id == null).length);
+            hasMoreRootComments = Boolean(result.has_more);
+            renderComments();
+        } catch (error) {
+            if (token !== loadToken) return;
+            setStatus(error.message);
+        }
+    }
+
+    async function loadMoreComments() {
+        if (!activePostId || !hasMoreRootComments || loadingMoreComments) return;
+        const postId = activePostId;
+        const token = loadToken;
+        loadingMoreComments = true;
+        renderComments();
+        try {
+            const result = await api("/nc/posts/" + encodeURIComponent(postId) +
+                "/comments?limit=" + COMMENT_PAGE_SIZE + "&offset=" + nextRootOffset);
+            if (token !== loadToken || postId !== activePostId) return;
+            const incoming = Array.isArray(result.comments) ? result.comments : [];
+            const known = new Set(comments.map(c => String(c.id)));
+            incoming.forEach(c => { if (!known.has(String(c.id))) comments.push(c); });
+            totalRootCount = Number(result.root_count ?? totalRootCount);
+            totalCommentCount = Number(result.count ?? totalCommentCount);
+            nextRootOffset = Number(result.next_offset ?? (nextRootOffset + Number(result.root_page_count || 0)));
+            hasMoreRootComments = Boolean(result.has_more);
+        } catch (error) {
+            toast(error.message || "Unable to load more comments.");
+        } finally {
+            loadingMoreComments = false;
+            if (token === loadToken && postId === activePostId) renderComments();
+        }
+    }
+
+    function syncSend() {
+        const length = input.value.length;
+        sendBtn.disabled = input.disabled || !input.value.trim();
+        countEl.hidden = length < 900;
+        countEl.textContent = length + "/" + MAX_COMMENT;
+    }
+    function autoGrow() {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    }
+
+    input.addEventListener("input", () => { autoGrow(); syncSend(); });
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
             event.preventDefault();
-            const content = input.value.trim();
-            if (!activePostId || !content) return;
-            if (content.length > MAX_COMMENT) {
-                toast("Comments cannot exceed 1,000 characters.");
-                return;
+            if (!sendBtn.disabled) form.requestSubmit();
+        }
+    });
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const content = input.value.trim();
+        if (!activePostId || !content) return;
+        if (content.length > MAX_COMMENT) { toast("Comments cannot exceed 1,000 characters."); return; }
+        const postId = activePostId;
+        sendBtn.disabled = true;
+        input.disabled = true;
+        try {
+            const result = await api("/nc/posts/" + encodeURIComponent(postId) + "/comments", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-NC-Page": pageSource },
+                body: JSON.stringify({ content })
+            });
+            if (postId !== activePostId) return;
+            input.value = "";
+            autoGrow();
+            if (result.comment) {
+                comments.push(result.comment);
+                totalCommentCount += 1;
+                if (result.comment.parent_comment_id == null) totalRootCount += 1;
+                renderComments();
+            } else { await loadComments(postId); }
+            scrollBox.scrollTop = scrollBox.scrollHeight;
+        } catch (error) {
+            toast(error.message);
+        } finally {
+            input.disabled = !activePostId;
+            syncSend();
+            if (!input.disabled) input.focus();
+        }
+    });
+
+    // Edit / delete (event delegation)
+    listEl.addEventListener("click", async event => {
+        const button = event.target.closest("[data-action]");
+        if (!button) return;
+        if (button.dataset.action === "show-more-comments") {
+            await loadMoreComments();
+            return;
+        }
+        const row = button.closest("[data-comment-id]");
+        const comment = row && comments.find(c => String(c.id) === row.dataset.commentId);
+        if (!comment) return;
+        
+        if (button.dataset.action === "expand-text") {
+            const textNode = row.querySelector(":scope > .nc-mv-c-body .nc-mv-c-text");
+            if (!textNode) return;
+            const expanded = textNode.classList.toggle("nc-mv-text-expanded");
+            textNode.classList.toggle("nc-mv-text-collapsed", !expanded);
+            button.textContent = expanded ? "See less" : "See more";
+            return;
+        }
+
+        if (button.dataset.action === "toggle-replies") {
+            const container = row.querySelector(":scope > .nc-mv-c-body > .nc-mv-replies");
+            if (!container) return;
+            container.hidden = !container.hidden;
+            const expanded = !container.hidden;
+            if (expanded && container.dataset.rendered !== "true") {
+                (container._ncChildren || []).forEach(child => {
+                    container.appendChild(buildComment(child, child.children || [],
+                        Number(row.dataset.depth || 0) + 1));
+                });
+                container.dataset.rendered = "true";
             }
-            const postId = activePostId;
-            sendBtn.disabled = true;
-            input.disabled = true;
+            button.setAttribute("aria-expanded", String(expanded));
+            const count = (container._ncChildren || []).length;
+            button.textContent = expanded
+                ? "Hide replies"
+                : "View " + count + (count === 1 ? " reply" : " replies");
+            return;
+        }
+
+        // Reply to this exact comment, whether it is a root comment or
+        // a reply nested several levels deep.
+        if (button.dataset.action === "reply") {
+            const replyForm = row.querySelector(":scope > .nc-mv-c-body > .nc-mv-reply-form");
+            if (!replyForm) return;
+
+            // Keep one composer open at a time, like the Comments Modal.
+            listEl.querySelectorAll(".nc-mv-reply-form").forEach(otherForm => {
+                if (otherForm !== replyForm) {
+                    otherForm.hidden = true;
+                    otherForm.reset();
+                }
+            });
+
+            replyForm.hidden = !replyForm.hidden;
+            if (!replyForm.hidden) {
+                replyForm.querySelector("textarea")?.focus();
+            }
+            return;
+        }
+
+        if (button.dataset.action === "cancel-reply") {
+            const replyForm = button.closest(".nc-mv-reply-form");
+            if (replyForm) {
+                replyForm.reset();
+                replyForm.hidden = true;
+            }
+            return;
+        }
+        if (button.dataset.action === "delete") {
+            const ask = typeof window.ncConfirm === "function"
+                ? window.ncConfirm({
+                    icon: "💬", eyebrow: "DELETE COMMENT", title: "Delete this comment?",
+                    message: "This can't be undone.", confirmText: "Delete comment", cancelText: "Keep it"
+                })
+                : Promise.resolve(window.confirm("Delete this comment?"));
+            if (!(await ask)) return;
+            button.disabled = true;
             try {
-                const result = await api("/nc/posts/" + encodeURIComponent(postId) + "/comments", {
+                await api("/nc/comments/" + encodeURIComponent(comment.id), { method: "DELETE" });
+                // The database cascades deletion to descendant replies.
+                // Reload so the viewer reflects the complete remaining thread.
+                await loadComments(activePostId);
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+            return;
+        }
+
+        if (button.dataset.action === "edit") {
+            if (row.querySelector(".nc-mv-c-edit")) return;
+            const bubble = row.querySelector(".nc-mv-c-bubble");
+            const meta = row.querySelector(".nc-mv-c-meta");
+            const box = make("div", "nc-mv-c-edit");
+            const area = make("textarea");
+            area.maxLength = MAX_COMMENT;
+            area.value = comment.content || "";
+            const actions = make("div", "nc-mv-c-edit-actions");
+            const save = make("button", "is-primary", "Save");
+            save.type = "button";
+            const cancel = make("button", "", "Cancel");
+            cancel.type = "button";
+            actions.append(save, cancel);
+            box.append(area, actions);
+            bubble.hidden = true; meta.hidden = true;
+            bubble.after(box);
+            area.focus();
+            area.setSelectionRange(area.value.length, area.value.length);
+
+            cancel.addEventListener("click", () => { box.remove(); bubble.hidden = false; meta.hidden = false; });
+            save.addEventListener("click", async () => {
+                const updated = area.value.trim();
+                if (!updated) { toast("A comment cannot be empty."); area.focus(); return; }
+                save.disabled = true;
+                save.textContent = "Saving...";
+                try {
+                    const result = await api("/nc/comments/" + encodeURIComponent(comment.id), {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json", "X-NC-Page": pageSource },
+                        body: JSON.stringify({ content: updated, source: pageSource })
+                    });
+                    const i = comments.findIndex(c => String(c.id) === String(comment.id));
+                    if (i !== -1) {
+                        comments[i] = result.comment || { ...comments[i], content: updated, is_edited: true };
+                    }
+                    renderComments();
+                } catch (error) {
+                    toast(error.message);
+                    save.disabled = false;
+                    save.textContent = "Save";
+                }
+            });
+        }
+    });
+
+    // Submit replies from the media viewer.
+    listEl.addEventListener("submit", async event => {
+        const replyForm = event.target.closest(".nc-mv-reply-form");
+        if (!replyForm) return;
+
+        event.preventDefault();
+
+        const parentId = replyForm.dataset.parentId;
+        const textarea = replyForm.querySelector("textarea");
+        const submit = replyForm.querySelector('button[type="submit"]');
+
+        const content = textarea.value.trim();
+
+        if (!activePostId || !parentId || !content) {
+            if (!content) textarea.focus();
+            return;
+        }
+
+        if (content.length > MAX_COMMENT) {
+            toast("Replies cannot exceed " + MAX_COMMENT + " characters.");
+            textarea.focus();
+            return;
+        }
+
+        const postId = activePostId;
+
+        submit.disabled = true;
+        textarea.disabled = true;
+        submit.textContent = "Sending...";
+
+        try {
+            await api(
+                "/nc/posts/" + encodeURIComponent(postId) + "/comments",
+                {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                         "X-NC-Page": pageSource
                     },
                     body: JSON.stringify({
-                        content
+                        content: content,
+                        parent_comment_id: Number(parentId)
                     })
-                });
-                if (postId !== activePostId) return;
-                input.value = "";
-                autoGrow();
-                if (result.comment) {
-                    comments.push(result.comment);
-                    renderComments();
-                } else {
-                    await loadComments(postId);
                 }
-                scrollBox.scrollTop = scrollBox.scrollHeight;
-            } catch (error) {
-                toast(error.message);
-            } finally {
-                input.disabled = !activePostId;
-                syncSend();
-                if (!input.disabled) input.focus();
-            }
-        });
-        // Edit / delete (event delegation)
-        listEl.addEventListener("click", async event => {
-            const button = event.target.closest("[data-action]");
-            if (!button) return;
-            const row = button.closest("[data-comment-id]");
-            const comment = row && comments.find(c => String(c.id) === row.dataset.commentId);
-            if (!comment) return;
-            if (button.dataset.action === "delete") {
-                const ask = typeof window.ncConfirm === "function" ? window.ncConfirm({
-                    icon: "💬",
-                    eyebrow: "DELETE COMMENT",
-                    title: "Delete this comment?",
-                    message: "This can't be undone.",
-                    confirmText: "Delete comment",
-                    cancelText: "Keep it"
-                }) : Promise.resolve(window.confirm("Delete this comment?"));
-                if (!(await ask)) return;
-                button.disabled = true;
-                try {
-                    await api("/nc/comments/" + encodeURIComponent(comment.id), {
-                        method: "DELETE"
-                    });
-                    comments = comments.filter(c => String(c.id) !== String(comment.id));
-                    renderComments();
-                } catch (error) {
-                    toast(error.message);
-                    button.disabled = false;
-                }
-                return;
-            }
-            if (button.dataset.action === "edit") {
-                if (row.querySelector(".nc-mv-c-edit")) return;
-                const bubble = row.querySelector(".nc-mv-c-bubble");
-                const meta = row.querySelector(".nc-mv-c-meta");
-                const box = make("div", "nc-mv-c-edit");
-                const area = make("textarea");
-                area.maxLength = MAX_COMMENT;
-                area.value = comment.content || "";
-                const actions = make("div", "nc-mv-c-edit-actions");
-                const save = make("button", "is-primary", "Save");
-                save.type = "button";
-                const cancel = make("button", "", "Cancel");
-                cancel.type = "button";
-                actions.append(save, cancel);
-                box.append(area, actions);
-                bubble.hidden = true;
-                meta.hidden = true;
-                bubble.after(box);
-                area.focus();
-                area.setSelectionRange(area.value.length, area.value.length);
-                cancel.addEventListener("click", () => {
-                    box.remove();
-                    bubble.hidden = false;
-                    meta.hidden = false;
-                });
-                save.addEventListener("click", async () => {
-                    const updated = area.value.trim();
-                    if (!updated) {
-                        toast("A comment cannot be empty.");
-                        area.focus();
-                        return;
-                    }
-                    save.disabled = true;
-                    save.textContent = "Saving...";
-                    try {
-                        const result = await api("/nc/comments/" + encodeURIComponent(comment.id), {
-                            method: "PATCH",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "X-NC-Page": pageSource
-                            },
-                            body: JSON.stringify({
-                                content: updated,
-                                source: pageSource
-                            })
-                        });
-                        const i = comments.findIndex(c => String(c.id) === String(comment.id));
-                        if (i !== -1) {
-                            comments[i] = result.comment || {
-                                ...comments[i],
-                                content: updated,
-                                is_edited: true
-                            };
-                        }
-                        renderComments();
-                    } catch (error) {
-                        toast(error.message);
-                        save.disabled = false;
-                        save.textContent = "Save";
-                    }
-                });
-            }
-        });
-        /* =========================================================
-           SHOW / OPEN / CLOSE
-           ========================================================= */
-        function show(i) {
-            if (!items.length) return;
-            index = (i + items.length) % items.length;
-            const item = items[index];
-            scale = 1;
-            tx = 0;
-            ty = 0;
-            applyTransform(false);
-            spinner.hidden = false;
+            );
+
+            if (postId !== activePostId) return;
+
+            // Reload from the database so the viewer displays the
+            // same comment/reply structure as the other interfaces.
+            await loadComments(postId);
+
+        } catch (error) {
+            toast(error.message);
+            submit.disabled = false;
+            textarea.disabled = false;
+            submit.textContent = "Reply";
+            textarea.focus();
+        }
+    });
+    /* =========================================================
+        SHOW / OPEN / CLOSE
+       ========================================================= */
+    function show(i) {
+        if (!items.length) return;
+
+        index = (i + items.length) % items.length;
+
+        const item = items[index];
+
+        // Stop any previously playing video.
+        viewerVideo.pause();
+        viewerVideo.removeAttribute("src");
+        viewerVideo.load();
+
+        scale = 1;
+        tx = 0;
+        ty = 0;
+
+        applyTransform(false);
+
+        spinner.hidden = false;
+
+        if (item.type === "video") {
+            // Display video.
+            img.hidden = true;
+            viewerVideo.hidden = false;
+
+            viewerVideo.onloadeddata = () => {
+                spinner.hidden = true;
+            };
+
+            viewerVideo.onerror = () => {
+                spinner.hidden = true;
+                toast("This video could not be loaded.");
+            };
+
+            viewerVideo.src = item.src;
+            viewerVideo.load();
+
+        } else {
+            // Display photo.
+            viewerVideo.hidden = true;
+            img.hidden = false;
+
             img.classList.add("is-loading");
-            img.onload = img.onerror = () => {
+
+            img.onload = () => {
                 spinner.hidden = true;
                 img.classList.remove("is-loading");
             };
+
+            img.onerror = () => {
+                spinner.hidden = true;
+                img.classList.remove("is-loading");
+                toast("This photo could not be loaded.");
+            };
+
             img.src = item.src;
             img.alt = item.el.alt || "Post photo";
-            originalLink.href = item.src;
-            const many = items.length > 1;
-            counter.hidden = !many;
-            counter.textContent = (index + 1) + " / " + items.length;
-            prevBtn.hidden = !many;
-            nextBtn.hidden = !many;
-            renderInfo(item.post);
-            // Comments belong to the post, so only (re)load them when the post changes,
-            // not when flipping between photos of the same post.
-            const postId = item.post.dataset.postId;
-            if (String(postId) !== String(activePostId)) {
-                input.value = "";
-                autoGrow();
-                scrollBox.scrollTop = 0;
-                loadComments(postId);
-            }
-            if (many) {
-                [items[(index + 1) % items.length], items[(index - 1 + items.length) % items.length]].forEach(n => {
-                    const p = new Image();
-                    p.src = n.src;
-                });
-            }
         }
 
-        function openViewer(imgEl) {
-            collect(imgEl);
-            const i = items.findIndex(x => x.el === imgEl);
-            if (i < 0) return;
-            document.body.classList.add("nc-mv-open");
-            if (!dlg.open) dlg.showModal();
-            show(i);
+        originalLink.href = item.src;
+
+        const many = items.length > 1;
+
+        counter.hidden = !many;
+        counter.textContent = (index + 1) + " / " + items.length;
+
+        prevBtn.hidden = !many;
+        nextBtn.hidden = !many;
+
+        renderInfo(item.post);
+
+        // Comments belong to the post, not the individual media item.
+        const postId = item.post.dataset.postId;
+
+        if (String(postId) !== String(activePostId)) {
+            input.value = "";
+            autoGrow();
+            scrollBox.scrollTop = 0;
+            loadComments(postId);
         }
 
-        function closeViewer() {
-            if (dlg.open) dlg.close();
+        // Preload neighboring photos.
+        if (many) {
+            [
+                items[(index + 1) % items.length],
+                items[(index - 1 + items.length) % items.length]
+            ].forEach(nextItem => {
+                if (nextItem.type === "image") {
+                    const preload = new Image();
+                    preload.src = nextItem.src;
+                }
+            });
         }
-        dlg.addEventListener("close", () => {
-            document.body.classList.remove("nc-mv-open");
-            drag = null;
-            loadToken++; // cancel any in-flight comment load
-            activePostId = null;
-            comments = [];
-            listEl.replaceChildren();
-            img.removeAttribute("src");
-        });
-        document.addEventListener("click", event => {
-            const link = event.target.closest && event.target.closest(".nc-post-media a");
-            const el = link && link.querySelector("img");
-            if (!el) return;
-            event.preventDefault();
-            openViewer(el);
-        });
-        $("ncMvClose").addEventListener("click", closeViewer);
-        prevBtn.addEventListener("click", () => show(index - 1));
-        nextBtn.addEventListener("click", () => show(index + 1));
-        $("ncMvZoomIn").addEventListener("click", () => setZoom(scale * 1.4));
-        $("ncMvZoomOut").addEventListener("click", () => setZoom(scale / 1.4));
-        $("ncMvZoomReset").addEventListener("click", resetZoom);
-        // Keyboard. Ignored while typing so arrows / + / - / 0 don't hijack the comment box.
-        dlg.addEventListener("keydown", event => {
-            if (event.target.closest && event.target.closest("textarea, input")) return;
-            switch (event.key) {
-                case "ArrowLeft":
-                    event.preventDefault();
-                    show(index - 1);
-                    break;
-                case "ArrowRight":
-                    event.preventDefault();
-                    show(index + 1);
-                    break;
-                case "+":
-                case "=":
-                    event.preventDefault();
-                    setZoom(scale * 1.4);
-                    break;
-                case "-":
-                case "_":
-                    event.preventDefault();
-                    setZoom(scale / 1.4);
-                    break;
-                case "0":
-                    event.preventDefault();
-                    resetZoom();
-                    break;
-            }
-        });
-        stage.addEventListener("wheel", event => {
-            event.preventDefault();
-            setZoom(scale * (event.deltaY < 0 ? 1.2 : 1 / 1.2), event.clientX, event.clientY);
-        }, {
-            passive: false
-        });
-        stage.addEventListener("pointerdown", event => {
-            if (event.target.closest("button, a")) return;
-            drag = {
-                x: event.clientX,
-                y: event.clientY,
-                tx,
-                ty,
-                moved: false,
-                onImg: event.target === img
-            };
-            stage.setPointerCapture(event.pointerId);
-        });
-        stage.addEventListener("pointermove", event => {
-            if (!drag) return;
-            const dx = event.clientX - drag.x,
-                dy = event.clientY - drag.y;
-            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) drag.moved = true;
-            if (scale > 1 && drag.moved) {
-                tx = drag.tx + dx;
-                ty = drag.ty + dy;
-                clampPan();
-                applyTransform(false);
-                stage.classList.add("is-dragging");
-            }
-        });
-        stage.addEventListener("pointerup", event => {
-            if (!drag) return;
-            const d = drag;
-            const dx = event.clientX - d.x,
-                dy = event.clientY - d.y;
-            drag = null;
-            stage.classList.remove("is-dragging");
-            if (scale === 1 && d.moved && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-                show(index + (dx < 0 ? 1 : -1));
-            } else if (!d.moved && d.onImg) {
-                setZoom(scale > 1 ? 1 : 2.5, event.clientX, event.clientY);
-            } else if (!d.moved && !d.onImg) {
-                closeViewer();
-            }
-        });
-        stage.addEventListener("pointercancel", () => {
-            drag = null;
-            stage.classList.remove("is-dragging");
-        });
-        window.addEventListener("resize", () => {
-            if (!dlg.open) return;
-            clampPan();
-            applyTransform(false);
-        });
-    })();
+    }
+
+    function openViewer(imgEl) {
+        collect(imgEl);
+        const i = items.findIndex(x => x.el === imgEl);
+        if (i < 0) return;
+        document.body.classList.add("nc-mv-open");
+        if (!dlg.open) dlg.showModal();
+        show(i);
+    }
+    function closeViewer() {
+        viewerVideo.pause();
+
+        if (dlg.open) {
+            dlg.close();
+        }
+    }
+
+    dlg.addEventListener("close", () => {
+        document.body.classList.remove("nc-mv-open");
+        drag = null;
+        loadToken++;                       // cancel any in-flight comment load
+        activePostId = null;
+        comments = [];
+        nextRootOffset = 0;
+        totalRootCount = 0;
+        totalCommentCount = 0;
+        hasMoreRootComments = false;
+        listEl.replaceChildren();
+        img.removeAttribute("src");
+        viewerVideo.pause();
+        viewerVideo.removeAttribute("src");
+        viewerVideo.load();
+        viewerVideo.hidden = true;
+
+        img.hidden = false;
+    });
+
+    document.addEventListener("click", event => {
+        const media = event.target.closest(
+            ".nc-post-media img, .nc-post-media video"
+        );
+
+        if (!media) return;
+
+        // Open the main media viewer.
+        event.preventDefault();
+
+        openViewer(media);
+    });
+    
+    $("ncMvClose").addEventListener("click", closeViewer);
+    prevBtn.addEventListener("click", () => show(index - 1));
+    nextBtn.addEventListener("click", () => show(index + 1));
+    $("ncMvZoomIn").addEventListener("click", () => setZoom(scale * 1.4));
+    $("ncMvZoomOut").addEventListener("click", () => setZoom(scale / 1.4));
+    $("ncMvZoomReset").addEventListener("click", resetZoom);
+
+    // Keyboard. Ignored while typing so arrows / + / - / 0 don't hijack the comment box.
+    dlg.addEventListener("keydown", event => {
+        if (event.target.closest && event.target.closest("textarea, input")) return;
+        switch (event.key) {
+            case "ArrowLeft": event.preventDefault(); show(index - 1); break;
+            case "ArrowRight": event.preventDefault(); show(index + 1); break;
+            case "+": case "=": event.preventDefault(); setZoom(scale * 1.4); break;
+            case "-": case "_": event.preventDefault(); setZoom(scale / 1.4); break;
+            case "0": event.preventDefault(); resetZoom(); break;
+        }
+    });
+
+    stage.addEventListener("wheel", event => {
+        event.preventDefault();
+        setZoom(scale * (event.deltaY < 0 ? 1.2 : 1 / 1.2), event.clientX, event.clientY);
+    }, { passive: false });
+
+    stage.addEventListener("pointerdown", event => {
+        if (event.target.closest("button, a, video")) return;
+        drag = { x: event.clientX, y: event.clientY, tx, ty, moved: false, onImg: event.target === img };
+        stage.setPointerCapture(event.pointerId);
+    });
+    stage.addEventListener("pointermove", event => {
+        if (!drag) return;
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) drag.moved = true;
+        if (scale > 1 && drag.moved) {
+            tx = drag.tx + dx; ty = drag.ty + dy;
+            clampPan(); applyTransform(false);
+            stage.classList.add("is-dragging");
+        }
+    });
+    stage.addEventListener("pointerup", event => {
+        if (!drag) return;
+        const d = drag;
+        const dx = event.clientX - d.x, dy = event.clientY - d.y;
+        drag = null;
+        stage.classList.remove("is-dragging");
+        if (scale === 1 && d.moved && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            show(index + (dx < 0 ? 1 : -1));
+        } else if (!d.moved && d.onImg) {
+            setZoom(scale > 1 ? 1 : 2.5, event.clientX, event.clientY);
+        } else if (!d.moved && !d.onImg) {
+            closeViewer();
+        }
+    });
+    stage.addEventListener("pointercancel", () => { drag = null; stage.classList.remove("is-dragging"); });
+
+    window.addEventListener("resize", () => {
+        if (!dlg.open) return;
+        clampPan(); applyTransform(false);
+    });
+})();
 </script>
