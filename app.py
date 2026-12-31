@@ -558,8 +558,9 @@ def register():
 
     # Allow 3–30 characters: lowercase letters, numbers, underscores,
     # dots, and hyphens.
-    username_pattern = r"[a-z0-9_.-]{3,30}"
-
+    #username_pattern = r"[a-z0-9_.-]{3,30}"
+    username_pattern = r"[A-Za-z0-9_.-]{3,30}"
+    
     if re.fullmatch(username_pattern, username) is None:
         return render_template(
             template,
