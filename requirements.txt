@@ -17,3 +17,4 @@ jsbeautifier
 cssbeautifier
 beautifulsoup4
 tzdata
+Flask==3.1.0
