@@ -499,26 +499,49 @@ def login():
 # Logout
 @app.route("/logout", methods=["GET", "POST"])
 def logout():
-    # Log the user ID before clearing the session.
     user_id = session.get("user_id")
+
     app.logger.info("Logout requested for user_id=%r", user_id)
 
-    # Clear all session data.
+    # Completely clear the authenticated session.
     session.clear()
 
-    # Redirect to the login page.
+    # Redirect to login.
     response = redirect(url_for("login"))
 
-    # Prevent the browser from reusing cached authenticated pages.
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    # Prevent browser and intermediary caching.
+    response.headers["Cache-Control"] = (
+        "no-store, no-cache, must-revalidate, max-age=0, private"
+    )
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
+    response.headers["Vary"] = "Cookie"
 
     app.logger.info("Logout completed for user_id=%r", user_id)
+
     return response
 
 
 # End of Logout
+
+#Prevent page caching
+@app.after_request
+def prevent_authenticated_page_caching(response):
+    """
+    Prevent authenticated Nodigo Circles pages from being
+    stored and restored after logout.
+    """
+
+    if session.get("user_id") is not None:
+        response.headers["Cache-Control"] = (
+            "no-store, no-cache, must-revalidate, max-age=0, private"
+        )
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        response.headers["Vary"] = "Cookie"
+
+    return response
+#End 
 
 # Register Social
 @app.route("/register", methods=["GET", "POST"])
