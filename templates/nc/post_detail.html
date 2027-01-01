@@ -1,175 +1,134 @@
-{% extends "nc/base.html" %}
-{% from "nc/post_media.html" import render_post_media %}
+<style>
+    /*
+       The post itself is rendered by nc/post_card.html so its appearance
+       and controls stay consistent with Home Feed and Profile Details.
+       These styles only handle the detail-page layout and back link.
+    */
+    .nc-post-detail-page {
+        width: 100%;
+        max-width: 900px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+    }
 
-{% block title %}
-    Post by {{ post.display_name }} | Nodigo Circles
-{% endblock %}
+    .nc-post-detail-back {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .nc-post-detail-back a {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 7px 12px;
+        border: 1px solid var(--line, #e6e1eb);
+        border-radius: 999px;
+        color: var(--ink, #30283a);
+        background: var(--card, #fff);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 650;
+        transition: background .18s ease, border-color .18s ease;
+    }
+
+    .nc-post-detail-back a:hover {
+        background: var(--paper, #f7f4fa);
+        border-color: var(--muted, #c9c1d2);
+    }
+
+    .nc-post-detail-page > .nc-post-card,
+    .nc-post-detail-page > article.nc-post-card,
+    .nc-post-detail-page > article.nc-profile-post {
+        width: 100%;
+        min-width: 0;
+    }
+
+    @media (max-width: 640px) {
+        .nc-post-detail-page {
+            gap: 10px;
+        }
+
+        .nc-post-detail-back a {
+            min-height: 36px;
+            padding: 6px 10px;
+        }
+    }
+    .nc-post-detail-back {
+    display: inline-flex;
+    width: fit-content;
+    max-width: max-content;
+    align-self: flex-start;
+
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+
+    padding: 10px 16px;
+    margin-bottom: 20px;
+
+    background: linear-gradient(135deg, #7652b5, #5d3d96);
+    color: #ffffff !important;
+
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none !important;
+
+    box-shadow: 0 3px 10px rgba(93, 61, 150, 0.2);
+    transition: all 0.2s ease;
+    }
+
+    .nc-post-detail-back span {
+        font-size: 18px;
+        line-height: 1;
+        transition: transform 0.2s ease;
+    }
+
+    .nc-post-detail-back:hover {
+        background: linear-gradient(135deg, #67449f, #4f3284);
+        color: #ffffff !important;
+        transform: translateY(-2px);
+    }
+
+    .nc-post-detail-back:hover span {
+        transform: translateX(-3px);
+    }
+</style>
+{% extends "nc/base.html" %}
+
+{% block title %}Post by {{ post.display_name }} | Nodigo Circles{% endblock %}
 
 {% block content %}
-<section class="card pad">
-    <a
-        href="{{ url_for('nodigocircles_home_feed') }}"
-        style="display: inline-block; margin-bottom: 18px; text-decoration: none;"
-    >
-        ← Back to Community Feed
+<section class="nc-post-detail-page">
+    <!--
+    <a class="nc-post-detail-back" href="{{ url_for('nodigocircles_home_feed') }}">
+        <span aria-hidden="true">←</span>
+        Back to Community Feed
     </a>
+    -->
+    {# Shared card used by both Home Feed and Profile Details. #}
+    {% include "nc/post_card.html" %}
 
-    <article
-        class="card post nc-post-detail"
-        style="padding: 20px;"
-        data-post-id="{{ post.id }}"
-        data-feed-kind="post"
-    >
-        <div class="post-header">
-            <span class="avatar avatar-plum">
-                {{ post.display_name[:2]|upper }}
-            </span>
-
-            <div class="post-person">
-                <div class="post-author-line">
-                    <strong class="post-author">{{ post.display_name }}</strong>
-                    <span class="post-context">{{ post.post_type|title }}</span>
-                </div>
-
-                <div class="post-time">
-                    @{{ post.username }}
-                    {% if post.created_at %}
-                        · {{ post.created_at|user_datetime }}
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        {% if post.content %}
-            <div class="post-copy" style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ post.content }}</div>
-        {% endif %}
-
-        {{ render_post_media(post) }}
-
-        <div class="post-stats">
-            <span>↗ <b>{{ post.share_count }}</b> shares</span>
-        </div>
-
-        <div class="post-actions">
-            {% if post.user_id == current_user_id %}
-                <button type="button" class="action" disabled>
-                    ✓ <span>Your post</span>
-                </button>
-            {% elif post.shared_by_me %}
-                <button type="button" class="action" disabled>
-                    ✓ <span>Already passed on</span>
-                </button>
-            {% else %}
-                <button
-                    type="button"
-                    class="action nc-kudos-button"
-                    data-post-id="{{ post.id }}"
-                    data-kudos="{{ 'true' if post.kudos_by_me else 'false' }}"
-                    aria-pressed="{{ 'true' if post.kudos_by_me else 'false' }}"
-                >
-                    <span class="nc-kudos-icon">{{ '♥' if post.kudos_by_me else '♡' }}</span>
-                    <span>Kudos</span>
-                    <b class="nc-kudos-count">{{ post.kudos_count or 0 }}</b>
-                </button>
-
-                <form
-                    method="post"
-                    action="{{ url_for('nc_share_post', post_id=post.id) }}"
-                >
-                    <button type="submit" class="action">
-                        ↗ <span>Pass It On</span>
-                    </button>
-                </form>
-            {% endif %}
-        </div>
-    </article>
-
+    {# Keep the post's comment thread on its dedicated detail page. #}
+    <!--{
     {% with
         nc_thread_post_id=(post.post_id if post.post_id is defined else post.id),
         nc_thread_post=post,
         nc_thread_show_media=false
     %}
-        {% include "nc/comment_thread.html" %}
+        % include "nc/comment_thread.html" %} 
     {% endwith %}
+    -->
 </section>
 {% endblock %}
+{% block head %}
+{{ super() }}
 
-{% block scripts %}
-<script>
-(() => {
-    // Register this page's click handler only once.
-    if (window.ncPostDetailKudosHandlerRegistered) return;
-    window.ncPostDetailKudosHandlerRegistered = true;
-
-    document.addEventListener("click", async (event) => {
-        if (!(event.target instanceof Element)) return;
-
-        const button = event.target.closest(".nc-kudos-button");
-        if (!button || button.disabled) return;
-
-        const postId = button.dataset.postId;
-        if (!postId) return;
-
-        event.preventDefault();
-
-        const icon = button.querySelector(".nc-kudos-icon");
-        const count = button.querySelector(".nc-kudos-count");
-
-        const previousState = {
-            active: button.dataset.kudos === "true",
-            icon: icon?.textContent,
-            count: count?.textContent
-        };
-
-        button.disabled = true;
-
-        try {
-            const response = await fetch(
-                `/nc/posts/${encodeURIComponent(postId)}/kudos`,
-                {
-                    method: "POST",
-                    credentials: "same-origin",
-                    headers: { "Accept": "application/json" }
-                }
-            );
-
-            const result = await response.json().catch(() => ({}));
-
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || "Unable to update Kudos.");
-            }
-
-            const active = result.active === true;
-
-            button.dataset.kudos = String(active);
-            button.setAttribute("aria-pressed", String(active));
-
-            if (icon) icon.textContent = active ? "♥" : "♡";
-            if (count) count.textContent = result.kudos_count;
-
-            if (typeof window.nodigo_circlesToast === "function") {
-                window.nodigo_circlesToast(
-                    active ? "You gave this post Kudos!" : "You removed your Kudos."
-                );
-            }
-        } catch (error) {
-            console.error("Kudos error:", error);
-
-            button.dataset.kudos = String(previousState.active);
-            button.setAttribute("aria-pressed", String(previousState.active));
-
-            if (icon) icon.textContent = previousState.icon || "♡";
-            if (count) count.textContent = previousState.count || "0";
-
-            if (typeof window.nodigo_circlesToast === "function") {
-                window.nodigo_circlesToast(error.message);
-            } else {
-                alert(error.message);
-            }
-        } finally {
-            button.disabled = false;
-        }
-    });
-})();
-</script>
 {% endblock %}
